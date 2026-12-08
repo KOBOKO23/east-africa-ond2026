@@ -1,0 +1,19 @@
+# data never goes in git
+data/
+data_in/
+*.nc
+*.grib
+*.grib2
+*.grb
+*.req
+*.out
+
+# python
+__pycache__/
+*.pyc
+.ipynb_checkpoints/
+.pytest_cache/
+
+# documents and system files
+*.pdf
+.DS_Store

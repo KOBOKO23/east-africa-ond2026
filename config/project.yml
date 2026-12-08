@@ -1,0 +1,56 @@
+# East Africa OND 2026 rainfall study: shared settings.
+# Paths use environment variables so the same file works on Atos and the Mac.
+
+project: ea_ond2026
+
+domain:                # degrees
+  south: -15.0
+  north: 20.0
+  west: 25.0
+  east: 52.0
+
+season:
+  start: 2026-08-01    # pre-season context starts
+  end: 2026-12-31
+  core_months: [10, 11, 12]   # OND
+
+climatology:
+  start: 1991
+  end: 2020
+
+grid_deg: 0.25
+
+paths:
+  # Data root. On Atos this is $HPCPERM/ea_ond2026; on the Mac set EA_DATA yourself.
+  data: ${EA_DATA}
+  raw: ${EA_DATA}/raw
+  processed: ${EA_DATA}/processed
+  work: ${EA_WORK}
+  figures: figures
+
+era5:
+  pressure_levels: [850, 700, 500, 200]
+  pl_params:           # MARS short names
+    - u
+    - v
+    - q
+    - w
+    - z
+  sl_params:           # vertically integrated fluxes, water vapour, rain, MSLP, SST
+    - tcwv
+    - p71.162          # vertical integral of eastward water vapour flux
+    - p72.162          # vertical integral of northward water vapour flux
+    - p84.162          # vertical integral of divergence of moisture flux
+    - tp
+    - msl
+    - sst
+  times: ["00", "06", "12", "18"]
+  months: [8, 9, 10, 11, 12]
+  first_year: 1991
+  last_year: 2026
+
+chirps:
+  version: "2.0"
+  resolution: p25      # p25 (0.25 deg) or p05 (0.05 deg)
+  first_year: 1991
+  last_year: 2026
