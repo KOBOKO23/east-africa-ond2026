@@ -31,7 +31,7 @@ bash scripts/00_make_dirs.sh
 Copy the KMD file from the Mac (Mac terminal):
 
 ```
-scp ~/east-africa-ond2026/data_in/kmd_daily_2026.csv ecm1538@hpc-login:/hpcperm/ecm1538/ea_ond2026/raw/kmd/
+scp ~/east-africa-ond2026/data_in/kmd_daily_2026.csv ecm1538@hpc-login:/ec/res4/hpcperm/ecm1538/ea_ond2026/raw/kmd/
 ```
 
 ## Every session
