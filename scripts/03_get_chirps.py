@@ -1,21 +1,22 @@
-"""Download CHIRPS v3 daily rainfall and cut it to the study domain and season months.
+"""Download CHIRPS v3 daily rainfall for the season months, cut to the study domain.
 
 Source: Climate Hazards Center, UC Santa Barbara, https://data.chc.ucsb.edu/products/CHIRPS/v3.0/
 Layout (checked 8 Dec 2026):
-  daily/final/rnl/   pentads split into days with ERA5, 1990 onward
-  daily/final/sat/   pentads split into days with IMERG, 1998 onward
-  daily/prelim/sat/  preliminary, recent weeks not yet in final
-Each variant has a p25/ folder (0.25 deg) and netcdf/byYear/ (0.05 deg).
+  daily/final/rnl/p25/<year>/chirps-v3.0.rnl.<yyyy>.<mm>.<dd>.tif   0.25 deg, one GeoTIFF per day
+  daily/final/sat/p25/<year>/...                                    same, IMERG based split, from 1998
+  daily/prelim/sat/<year>/...                                       preliminary, recent weeks
+The yearly 0.05 deg netCDF files are about 4.5 GB each, so they are not used.
 
-The script lists the folders to find the file for each year, so file names are not
-hard coded. Final data for a month appears in the third week of the following month.
+For each year the season days (Aug to Dec) are fetched in parallel, cut to the domain,
+stacked into one netCDF in $EA_DATA/raw/chirps/, and the GeoTIFFs deleted.
+Preliminary 0.05 deg days are averaged to the 0.25 deg grid so they line up with final.
 
-  python3 scripts/03_get_chirps.py --list --years 2026      # show what it would fetch
-  python3 scripts/03_get_chirps.py --years 2026             # test one year
-  python3 scripts/03_get_chirps.py                          # 1991 to 2026
-  python3 scripts/03_get_chirps.py --prelim --years 2026    # recent weeks from prelim
+  python3 scripts/03_get_chirps.py --list --years 2026 1991    # count files, fetch nothing
+  python3 scripts/03_get_chirps.py --years 2026                # one year
+  python3 scripts/03_get_chirps.py                             # 1991 to 2026
+  python3 scripts/03_get_chirps.py --prelim --years 2026       # recent weeks from prelim
 
-Note: the rnl daily split uses ERA5. When daily CHIRPS timing is compared with ERA5,
+The rnl daily split uses ERA5. When daily CHIRPS timing is compared with ERA5,
 check against the sat variant too, since the two are not independent within a pentad.
 """
 
@@ -23,63 +24,72 @@ from __future__ import annotations
 
 import argparse
 import re
-import shutil
+import time
 import urllib.request
+from concurrent.futures import ThreadPoolExecutor
+from pathlib import Path
 
+import numpy as np
+import pandas as pd
 import xarray as xr
 
-from ea_ond2026 import config
+from ea_ond2026 import config, geotiff
 
 ROOT = "https://data.chc.ucsb.edu/products/CHIRPS/v{v}/daily"
+DAY_RE = re.compile(r"(\d{4})\.(\d{2})\.(\d{2})\.tif$")
 
 
-def listing(url: str) -> list[str]:
-    try:
-        with urllib.request.urlopen(url.rstrip("/") + "/", timeout=60) as r:
-            html = r.read().decode("utf-8", "replace")
-    except Exception:  # noqa: BLE001
-        return []
-    names = re.findall(r'href="([^"?#]+)"', html)
-    return [n for n in names if not n.startswith(("/", "..", "http"))]
+def listing(url: str, tries: int = 3) -> list[str]:
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(url.rstrip("/") + "/", timeout=90) as r:
+                html = r.read().decode("utf-8", "replace")
+            names = re.findall(r'href="([^"?#]+)"', html)
+            return [n for n in names if not n.startswith(("/", "..", "http"))]
+        except Exception:  # noqa: BLE001
+            time.sleep(5 * (i + 1))
+    return []
 
 
-def find_file(base: str, year: int, prefer_p25: bool) -> str | None:
-    """Search the variant folder for a netCDF holding the whole year."""
-    folders = (["p25", "p25/byYear", "netcdf/byYear"] if prefer_p25
-               else ["netcdf/byYear", "p25", "p25/byYear"])
-    for sub in folders:
-        url = f"{base}/{sub}"
-        names = listing(url)
-        hits = [n for n in names if n.endswith(".nc") and str(year) in n]
-        if hits:
-            # a whole-year file has the year but no month after it
-            whole = [h for h in hits if not re.search(rf"{year}[._-]?\d\d[._-]", h)] or hits
-            return f"{url}/{sorted(whole)[0]}"
-        # one more level, e.g. p25/<year>/ or p25/netcdf/
-        for d in [n for n in names if n.endswith("/")]:
-            if str(year) in d or "netcdf" in d or "byYear" in d:
-                inner = listing(f"{url}/{d}")
-                hits = [n for n in inner if n.endswith(".nc") and str(year) in n]
-                if hits:
-                    return f"{url}/{d.rstrip('/')}/{sorted(hits)[0]}"
-    return None
+def day_files(base: str, year: int, months: list[int] | None, prelim: bool) -> list[tuple[pd.Timestamp, str]]:
+    folders = [f"{base}/{year}"] if prelim else [f"{base}/p25/{year}"]
+    out = []
+    for url in folders:
+        for n in listing(url):
+            m = DAY_RE.search(n)
+            if not m:
+                continue
+            day = pd.Timestamp(int(m.group(1)), int(m.group(2)), int(m.group(3)))
+            if months is None or day.month in months:
+                out.append((day, f"{url}/{n}"))
+        if out:
+            break
+    return sorted(out)
 
 
-def fetch(url: str, dest) -> None:
-    print(f"  downloading {url}")
-    with urllib.request.urlopen(url, timeout=300) as r, open(dest, "wb") as f:
-        shutil.copyfileobj(r, f, length=1 << 20)
+def fetch(url: str, dest: Path, tries: int = 4) -> Path:
+    for i in range(tries):
+        try:
+            with urllib.request.urlopen(url, timeout=120) as r:
+                dest.write_bytes(r.read())
+            return dest
+        except Exception:  # noqa: BLE001
+            if i == tries - 1:
+                raise
+            time.sleep(5 * (i + 1))
+    return dest
 
 
-def cut(ds: xr.Dataset, d: dict, months: list[int] | None) -> xr.Dataset:
-    lat = "latitude" if "latitude" in ds.coords else "lat"
-    lon = "longitude" if "longitude" in ds.coords else "lon"
-    lats = ds[lat].values
+def cut(da: xr.DataArray, d: dict) -> xr.DataArray:
+    lats = da["latitude"].values
     ys = slice(d["south"], d["north"]) if lats[0] < lats[-1] else slice(d["north"], d["south"])
-    ds = ds.sel({lat: ys, lon: slice(d["west"], d["east"])})
-    if months:
-        ds = ds.sel(time=ds["time"].dt.month.isin(months))
-    return ds
+    da = da.sel(latitude=ys, longitude=slice(d["west"], d["east"]))
+    res = abs(float(da["longitude"][1] - da["longitude"][0]))
+    if res < 0.2:                                   # 0.05 deg prelim: average to 0.25 deg
+        k = int(round(0.25 / res))
+        da = da.coarsen(latitude=k, longitude=k, boundary="trim").mean()
+        da = da.assign_coords(latitude=np.round(da["latitude"], 4), longitude=np.round(da["longitude"], 4))
+    return da.sortby("latitude")
 
 
 def main() -> None:
@@ -89,48 +99,50 @@ def main() -> None:
     ap.add_argument("--years", nargs="+", type=int,
                     default=list(range(c["first_year"], c["last_year"] + 1)))
     ap.add_argument("--variant", default=c["variant"], choices=["rnl", "sat"])
-    ap.add_argument("--prelim", action="store_true", help="use the preliminary product (sat only)")
-    ap.add_argument("--all-months", action="store_true", help="keep every month, not only the season")
-    ap.add_argument("--list", action="store_true", help="only show which files would be fetched")
+    ap.add_argument("--prelim", action="store_true", help="preliminary product (sat only)")
+    ap.add_argument("--all-months", action="store_true", help="every month, not only the season")
+    ap.add_argument("--list", action="store_true", help="only count the files that would be fetched")
+    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--force", action="store_true")
     args = ap.parse_args()
 
     stage = "prelim" if args.prelim else "final"
     variant = "sat" if args.prelim else args.variant
     base = f"{ROOT.format(v=c['version'])}/{stage}/{variant}"
-    prefer_p25 = c["resolution"] == "p25"
-
     d = cfg["domain"]
     months = None if args.all_months else cfg["era5"]["months"]
-    tmp = config.path(cfg, "work", "tmp")
     out = config.path(cfg, "raw", "chirps")
-    tmp.mkdir(parents=True, exist_ok=True)
     out.mkdir(parents=True, exist_ok=True)
 
     for year in args.years:
         target = out / f"chirps3_{stage}_{variant}_{year}_ea.nc"
-        url = find_file(base, year, prefer_p25)
-        if url is None:
-            print(f"{year}: no file found under {base}")
+        files = day_files(base, year, months, args.prelim)
+        if not files:
+            print(f"{year}: no daily files found under {base}")
             continue
+        first, last = files[0][0].date(), files[-1][0].date()
         if args.list:
-            print(f"{year}: {url}")
+            print(f"{year}: {len(files)} days, {first} to {last}  e.g. {files[0][1]}")
             continue
-        if target.exists() and not args.prelim:
-            print(f"{year}: already have {target.name}")
-            continue
-        g = tmp / url.rsplit("/", 1)[1]
-        try:
-            fetch(url, g)
-        except Exception as exc:  # noqa: BLE001
-            print(f"{year}: download failed ({exc})")
-            continue
-        with xr.open_dataset(g) as ds:
-            sub = cut(ds, d, months).load()
-        enc = {v: {"zlib": True, "complevel": 4} for v in sub.data_vars}
-        sub.to_netcdf(target, encoding=enc)
-        g.unlink()
-        t = sub["time"].values
-        print(f"{year}: saved {target.name}  ({str(t[0])[:10]} to {str(t[-1])[:10]}, vars {list(sub.data_vars)})")
+        if target.exists() and not args.force:
+            with xr.open_dataset(target) as old:
+                have = pd.Timestamp(old["time"].values[-1]).date()
+            if have >= last:
+                print(f"{year}: already have {target.name} to {have}")
+                continue
+        tmp = config.path(cfg, "work", "tmp", f"chirps_{stage}_{year}")
+        tmp.mkdir(parents=True, exist_ok=True)
+        jobs = [(url, tmp / url.rsplit("/", 1)[1]) for _, url in files]
+        with ThreadPoolExecutor(args.workers) as pool:
+            paths = list(pool.map(lambda j: j[1] if j[1].exists() and j[1].stat().st_size > 0 else fetch(*j), jobs))
+        days = [cut(geotiff.read(p), d) for p in paths]
+        da = xr.concat(days, dim=pd.Index([t for t, _ in files], name="time")).rename("precip")
+        da.attrs = {"units": "mm/day", "source": f"CHIRPS v{c['version']} daily {stage} {variant}"}
+        da.to_dataset().to_netcdf(target, encoding={"precip": {"zlib": True, "complevel": 4, "dtype": "float32"}})
+        for p in paths:
+            p.unlink()
+        tmp.rmdir()
+        print(f"{year}: saved {target.name} ({len(files)} days, {first} to {last})")
 
 
 if __name__ == "__main__":
