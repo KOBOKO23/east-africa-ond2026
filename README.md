@@ -48,7 +48,7 @@ cd ~/east-africa-ond2026 && git pull && source env.sh
 | `scripts/status.py` | Shows which data is on disk and how far 2026 reaches | screen |
 | `scripts/01_kmd_summary.py` | KMD monthly and OND totals, QC report | `processed/rainfall/kmd_*.csv` |
 | `scripts/02_era5_requests.py` | Writes MARS request files for ERA5, 1991 to 2026, Aug to Dec | `work/mars/requests/*.req` |
-| `jobs/era5_get.sbatch` | Runs the MARS requests as a Slurm array | `raw/era5/{pl,sl,tp}/*.grib` |
+| `jobs/era5_get.sbatch` | Runs the MARS requests, 8 array tasks sharing them; resubmit to fill gaps | `raw/era5/{pl,sl,tp}/*.grib` |
 | `scripts/03_get_chirps.py` | Downloads CHIRPS v3 daily (final, or prelim for recent weeks), cuts to domain | `raw/chirps/*.nc` |
 | `scripts/04_era5_daily.py` (or `jobs/era5_daily.sbatch`) | ERA5 GRIB to daily netCDF; rain on UTC days and on the KMD 06 EAT day | `processed/{circulation,moisture,rainfall}/era5_*_daily_*.nc` |
 | `scripts/05_climatology.py` | 1991 to 2020 monthly and pentad rainfall statistics, smoothed daily climatology of ERA5 fields | `processed/climatology/*.nc` |

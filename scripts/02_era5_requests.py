@@ -9,7 +9,7 @@ Only the season months (Aug to Dec) are requested, for 1991 to 2026.
 Requests go to $EA_WORK/mars/requests; GRIB lands in $EA_DATA/raw/era5/<group>/.
 
 Run:   source env.sh && python3 scripts/02_era5_requests.py
-Then:  sbatch --array=1-N%8 jobs/era5_get.sbatch   (N is printed; one task per request)
+Then:  sbatch jobs/era5_get.sbatch   (8 array tasks share the requests)
 
 Dates later than about 6 days before today are left out; rerun this script after
 the season ends to fetch the rest. Files already on disk are skipped.
@@ -122,7 +122,7 @@ def main() -> None:
     n = len(tasks)
     print(f"{n} request files in {reqdir}")
     if n:
-        print(f"Submit with:  sbatch --array=1-{n}%8 jobs/era5_get.sbatch")
+        print("Submit with:  sbatch jobs/era5_get.sbatch   (8 tasks share the requests)")
     else:
         print("Nothing to do.")
 
