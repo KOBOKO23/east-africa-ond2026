@@ -11,6 +11,15 @@ REPO = Path(__file__).resolve().parents[2]
 CONFIG_FILE = REPO / "config" / "project.yml"
 
 
+def covers(ds, domain: dict, tol: float = 0.3) -> bool:
+    """True when a dataset's grid reaches every edge of the domain (within tol degrees)."""
+    lat = "latitude" if "latitude" in ds.coords else "lat"
+    lon = "longitude" if "longitude" in ds.coords else "lon"
+    la, lo = ds[lat].values, ds[lon].values
+    return (la.min() <= domain["south"] + tol and la.max() >= domain["north"] - tol and
+            lo.min() <= domain["west"] + tol and lo.max() >= domain["east"] - tol)
+
+
 def _expand(value):
     if isinstance(value, str):
         return os.path.expandvars(value)

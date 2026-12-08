@@ -102,5 +102,5 @@ Settings (domain, periods, ERA5 fields) are in `config/project.yml`.
 
 ## Domain and periods
 
-15°S to 20°N, 25°E to 52°E. Season 1 August to 31 December 2026, OND core.
+15°S to 20°N, 22°E to 52°E (contains both analysis boxes: 12°S to 15°N, 24°E to 52°E and 12°S to 18°N, 22°E to 52°E). Season 1 August to 31 December 2026, OND core.
 Climatology 1991 to 2020.

@@ -142,7 +142,10 @@ def main() -> None:
         if target.exists() and not args.force:
             with xr.open_dataset(target) as old:
                 have = pd.Timestamp(old["time"].values[-1]).date()
-            if have >= last:
+                whole = config.covers(old, d)
+            if not whole:
+                print(f"{year}: {target.name} does not cover the domain, redoing")
+            elif have >= last:
                 print(f"{year}: already have {target.name} to {have}")
                 continue
         try:

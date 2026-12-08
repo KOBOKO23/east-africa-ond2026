@@ -90,7 +90,7 @@ def fetch_day(op, day: dt.date, d: dict, tmpdir, tries: int = 5) -> xr.DataArray
     name = file_name(op, day)
     if name is None:
         return None
-    dest = tmpdir / f"imerg_{day:%Y%m%d}.nc4"
+    dest = tmpdir / f"imerg_{day:%Y%m%d}_{d['south']:g}_{d['north']:g}_{d['west']:g}_{d['east']:g}.nc4"
     if not (dest.exists() and dest.stat().st_size > 0):
         last_exc = None
         for url in subset_urls(name, day, d):
@@ -162,7 +162,10 @@ def main() -> None:
         if target.exists():
             with xr.open_dataset(target) as old:
                 have = pd.Timestamp(old["time"].values[-1]).date()
-            if have >= days[-1]:
+                whole = config.covers(old, d)
+            if not whole:
+                print(f"{year}: {target.name} does not cover the domain, redoing")
+            elif have >= days[-1]:
                 print(f"{year}: already have {target.name} to {have}")
                 continue
         tmp = config.path(cfg, "work", "tmp", f"imerg_{year}")

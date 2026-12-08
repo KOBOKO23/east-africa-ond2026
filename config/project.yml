@@ -6,7 +6,7 @@ project: ea_ond2026
 domain:                # degrees
   south: -15.0
   north: 20.0
-  west: 25.0
+  west: 22.0           # covers both analysis boxes (to 22E) sent to Linus
   east: 52.0
 
 season:
