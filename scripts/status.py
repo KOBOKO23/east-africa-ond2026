@@ -92,6 +92,8 @@ def main() -> None:
         ("ERA5 GRIB sl", span(years_in(raw("era5", "sl"), "*.grib")), "", gb(raw("era5", "sl"), "*.grib")),
         ("ERA5 GRIB tp", span(years_in(raw("era5", "tp"), "*.grib")), "", gb(raw("era5", "tp"), "*.grib")),
         ("ERA5 monthly SST", span(years_in(raw("era5", "sstm"), "*.grib")), "", ""),
+        ("ERA5 MJO u", span(years_in(raw("era5", "mjo_u"), "*.grib")), "", ""),
+        ("ERA5 MJO OLR", span(years_in(raw("era5", "mjo_olr"), "*.grib")), "", ""),
         ("ECMWF ext fc", f"{len(list(raw('ecmwf_fc', 'ext').glob('ext_fc_*.grib')))} start dates", "", ""),
         ("ECMWF ext hc", f"{len(list(raw('ecmwf_fc', 'ext').glob('ext_hc_*.grib')))} start dates", "", ""),
         ("ERA5 daily pl", span(years_in(proc("circulation"), "era5_pl_daily_*.nc")),
