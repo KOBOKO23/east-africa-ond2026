@@ -48,7 +48,7 @@ cd ~/east-africa-ond2026 && git pull && source env.sh
 | `scripts/01_kmd_summary.py` | KMD monthly and OND totals, QC report | `processed/rainfall/kmd_*.csv` |
 | `scripts/02_era5_requests.py` | Writes MARS request files for ERA5, 1991 to 2026, Aug to Dec | `work/mars/requests/*.req` |
 | `jobs/era5_get.sbatch` | Runs the MARS requests as a Slurm array | `raw/era5/{pl,sl,tp}/*.grib` |
-| `scripts/03_get_chirps.py` | Downloads CHIRPS daily, cuts to domain | `raw/chirps/*.nc` |
+| `scripts/03_get_chirps.py` | Downloads CHIRPS v3 daily (final, or prelim for recent weeks), cuts to domain | `raw/chirps/*.nc` |
 
 Settings (domain, periods, ERA5 fields) are in `config/project.yml`.
 

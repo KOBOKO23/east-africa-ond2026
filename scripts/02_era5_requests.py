@@ -28,7 +28,7 @@ import datetime as dt
 
 from ea_ond2026 import config
 
-FINAL_UNTIL = (2026, 9)   # last (year, month) available as final ERA5, expver=1
+FINAL_UNTIL = (2026, 9)   # last final ERA5 month, expver=1 (checked with mars on 8 Dec 2026)
 
 PARAM_CODES = {
     "u": "131.128", "v": "132.128", "q": "133.128", "w": "135.128", "z": "129.128",

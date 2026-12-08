@@ -50,7 +50,9 @@ era5:
   last_year: 2026
 
 chirps:
-  version: "2.0"
-  resolution: p25      # p25 (0.25 deg) or p05 (0.05 deg)
+  version: "3.0"
+  variant: rnl         # rnl: pentads split into days with ERA5 (complete from 1990)
+                       # sat: pentads split into days with IMERG (from 1998)
+  resolution: p25      # p25 (0.25 deg) preferred; falls back to the 0.05 deg netcdf
   first_year: 1991
   last_year: 2026
