@@ -13,7 +13,7 @@ Preliminary 0.05 deg days are averaged to the 0.25 deg grid so they line up with
 
   python3 scripts/03_get_chirps.py --list --years 2026 1991    # count files, fetch nothing
   python3 scripts/03_get_chirps.py --years 2026                # one year
-  python3 scripts/03_get_chirps.py                             # 1991 to 2026
+  python3 scripts/03_get_chirps.py                             # 1991 to 2026 (about 3 min a year)
   python3 scripts/03_get_chirps.py --prelim --years 2026       # recent weeks from prelim
 
 The rnl daily split uses ERA5. When daily CHIRPS timing is compared with ERA5,
@@ -25,6 +25,7 @@ from __future__ import annotations
 import argparse
 import re
 import time
+import urllib.error
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from pathlib import Path
@@ -36,6 +37,7 @@ import xarray as xr
 from ea_ond2026 import config, geotiff
 
 ROOT = "https://data.chc.ucsb.edu/products/CHIRPS/v{v}/daily"
+PAUSE = 0.5          # seconds between downloads in each worker, to stay under the rate limit
 DAY_RE = re.compile(r"(\d{4})\.(\d{2})\.(\d{2})\.tif$")
 
 
@@ -67,16 +69,29 @@ def day_files(base: str, year: int, months: list[int] | None, prelim: bool) -> l
     return sorted(out)
 
 
-def fetch(url: str, dest: Path, tries: int = 4) -> Path:
+def fetch(url: str, dest: Path, tries: int = 8) -> Path:
+    """Download one file. CHC rate limits (HTTP 429), so wait and retry, honouring
+    the server's Retry-After when it sends one."""
     for i in range(tries):
         try:
             with urllib.request.urlopen(url, timeout=120) as r:
                 dest.write_bytes(r.read())
+            time.sleep(PAUSE)
             return dest
+        except urllib.error.HTTPError as exc:
+            if exc.code == 404 or i == tries - 1:
+                raise
+            wait = 30 * (i + 1)
+            if exc.code == 429:
+                try:
+                    wait = max(wait, int(exc.headers.get("Retry-After", wait)))
+                except ValueError:
+                    pass
+            time.sleep(wait)
         except Exception:  # noqa: BLE001
             if i == tries - 1:
                 raise
-            time.sleep(5 * (i + 1))
+            time.sleep(10 * (i + 1))
     return dest
 
 
@@ -102,7 +117,7 @@ def main() -> None:
     ap.add_argument("--prelim", action="store_true", help="preliminary product (sat only)")
     ap.add_argument("--all-months", action="store_true", help="every month, not only the season")
     ap.add_argument("--list", action="store_true", help="only count the files that would be fetched")
-    ap.add_argument("--workers", type=int, default=8)
+    ap.add_argument("--workers", type=int, default=2, help="parallel downloads; CHC rate limits above a few")
     ap.add_argument("--force", action="store_true")
     args = ap.parse_args()
 
@@ -130,19 +145,28 @@ def main() -> None:
             if have >= last:
                 print(f"{year}: already have {target.name} to {have}")
                 continue
-        tmp = config.path(cfg, "work", "tmp", f"chirps_{stage}_{year}")
-        tmp.mkdir(parents=True, exist_ok=True)
-        jobs = [(url, tmp / url.rsplit("/", 1)[1]) for _, url in files]
-        with ThreadPoolExecutor(args.workers) as pool:
-            paths = list(pool.map(lambda j: j[1] if j[1].exists() and j[1].stat().st_size > 0 else fetch(*j), jobs))
-        days = [cut(geotiff.read(p), d) for p in paths]
-        da = xr.concat(days, dim=pd.Index([t for t, _ in files], name="time")).rename("precip")
-        da.attrs = {"units": "mm/day", "source": f"CHIRPS v{c['version']} daily {stage} {variant}"}
-        da.to_dataset().to_netcdf(target, encoding={"precip": {"zlib": True, "complevel": 4, "dtype": "float32"}})
-        for p in paths:
-            p.unlink()
-        tmp.rmdir()
-        print(f"{year}: saved {target.name} ({len(files)} days, {first} to {last})")
+        try:
+            process_year(cfg, year, files, target, stage, variant, d, args.workers)
+        except Exception as exc:  # noqa: BLE001
+            print(f"{year}: FAILED ({exc}). Days already fetched are kept; rerun to continue.", flush=True)
+
+
+def process_year(cfg, year, files, target, stage, variant, d, workers) -> None:
+    c = cfg["chirps"]
+    first, last = files[0][0].date(), files[-1][0].date()
+    tmp = config.path(cfg, "work", "tmp", f"chirps_{stage}_{year}")
+    tmp.mkdir(parents=True, exist_ok=True)
+    jobs = [(url, tmp / url.rsplit("/", 1)[1]) for _, url in files]
+    with ThreadPoolExecutor(workers) as pool:
+        paths = list(pool.map(lambda j: j[1] if j[1].exists() and j[1].stat().st_size > 0 else fetch(*j), jobs))
+    days = [cut(geotiff.read(p), d) for p in paths]
+    da = xr.concat(days, dim=pd.Index([t for t, _ in files], name="time")).rename("precip")
+    da.attrs = {"units": "mm/day", "source": f"CHIRPS v{c['version']} daily {stage} {variant}"}
+    da.to_dataset().to_netcdf(target, encoding={"precip": {"zlib": True, "complevel": 4, "dtype": "float32"}})
+    for p in paths:
+        p.unlink()
+    tmp.rmdir()
+    print(f"{year}: saved {target.name} ({len(files)} days, {first} to {last})", flush=True)
 
 
 if __name__ == "__main__":
