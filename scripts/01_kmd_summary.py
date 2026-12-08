@@ -21,6 +21,7 @@ def main() -> None:
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
     ap.add_argument("--input", default=str(config.path(cfg, "raw", "kmd", "kmd_daily_2026.csv")))
     ap.add_argument("--outdir", default=str(config.path(cfg, "processed", "rainfall")))
+    ap.add_argument("--top", type=int, default=None, help="list only the N wettest stations")
     args = ap.parse_args()
 
     df = kmd.load_daily(args.input)
@@ -44,7 +45,7 @@ def main() -> None:
     print(f"wrote              : {out}")
     print()
     print("OND rainfall so far (mm), wettest first:")
-    show = ond.sort_values("rain_total_mm", ascending=False)
+    show = ond.sort_values("rain_total_mm", ascending=False).head(args.top or len(ond))
     for _, r in show.iterrows():
         print(f"  {r['station_name']:<20} {r['rain_total_mm']:7.1f}   ({r['rain_obs_days']} days)")
 

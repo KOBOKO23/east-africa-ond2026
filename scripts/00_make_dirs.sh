@@ -7,7 +7,7 @@ set -euo pipefail
 : "${EA_DATA:?run 'source env.sh' first}"
 : "${EA_WORK:?run 'source env.sh' first}"
 
-mkdir -p "$EA_DATA"/raw/{kmd,chirps,tamsat,imerg,era5/pl,era5/sl,olr,indices,ecmwf_fc}
+mkdir -p "$EA_DATA"/raw/{kmd,chirps,tamsat,imerg,era5/pl,era5/sl,era5/tp,olr,indices,ecmwf_fc}
 mkdir -p "$EA_DATA"/processed/{rainfall,temperature,circulation,moisture,climatology,verification}
 mkdir -p "$EA_WORK"/{mars,logs,tmp}
 

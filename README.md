@@ -45,10 +45,18 @@ cd ~/east-africa-ond2026 && git pull && source env.sh
 | Script | Does | Output |
 | --- | --- | --- |
 | `scripts/00_make_dirs.sh` | Creates data folders and repo links | folders |
+| `scripts/status.py` | Shows which data is on disk and how far 2026 reaches | screen |
 | `scripts/01_kmd_summary.py` | KMD monthly and OND totals, QC report | `processed/rainfall/kmd_*.csv` |
 | `scripts/02_era5_requests.py` | Writes MARS request files for ERA5, 1991 to 2026, Aug to Dec | `work/mars/requests/*.req` |
 | `jobs/era5_get.sbatch` | Runs the MARS requests as a Slurm array | `raw/era5/{pl,sl,tp}/*.grib` |
 | `scripts/03_get_chirps.py` | Downloads CHIRPS v3 daily (final, or prelim for recent weeks), cuts to domain | `raw/chirps/*.nc` |
+| `scripts/04_era5_daily.py` (or `jobs/era5_daily.sbatch`) | ERA5 GRIB to daily netCDF; rain on UTC days and on the KMD 06 EAT day | `processed/{circulation,moisture,rainfall}/era5_*_daily_*.nc` |
+| `scripts/05_climatology.py` | 1991 to 2020 monthly and pentad rainfall statistics, smoothed daily climatology of ERA5 fields | `processed/climatology/*.nc` |
+| `scripts/06_station_vs_grid.py` | KMD against CHIRPS and ERA5 at the 38 stations, daily and monthly | `processed/verification/station_vs_grid_*.csv` |
+| `scripts/07_maps_monthly.py` | Percent of normal and tercile maps for each complete 2026 month | `figures/maps/*.png` |
+| `scripts/refresh.sh` | Reruns everything that has data; use after each download | all of the above |
+
+As data arrives:  `git pull && source env.sh && bash scripts/refresh.sh`
 
 Settings (domain, periods, ERA5 fields) are in `config/project.yml`.
 
@@ -59,6 +67,14 @@ Settings (domain, periods, ERA5 fields) are in `config/project.yml`.
 | KMD daily rain, Tmax, Tmin, 38 stations | raw/kmd | 2026-07-01 to 2026-12-08 | KMD daily forms, transcribed by hand | manual | 2026-12-08 |
 
 ## Processing decisions
+
+- Station coordinates, elevations and climate zones come from the Kenya verification
+  project station list (`configs/stations_synop.csv`, `configs/station_zones.csv`), so the
+  Kenya subregions match that report.
+- KMD rain on day D is the 24 h to 06 EAT on D. It is compared with CHIRPS day D-1 and with
+  ERA5 `tp_kmd` (03 to 03 UTC, labelled by its end day).
+- CHIRPS v3 `rnl` splits pentads into days using ERA5, so daily CHIRPS against ERA5 is
+  cross-checked with the `sat` variant.
 
 - Trace rainfall (TR) is stored as 0.0 mm with `rain_trace = 1`.
 - A rain day is a day with at least 1.0 mm.
