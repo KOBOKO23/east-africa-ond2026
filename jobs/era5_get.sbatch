@@ -1,6 +1,7 @@
 #!/bin/bash
 # Retrieve ERA5 from MARS. Make the requests first:  python3 scripts/02_era5_requests.py
 # Submit from the repo folder:  sbatch jobs/era5_get.sbatch
+# Another task list:            sbatch --export=ALL,TASKS=tasks_sstm.txt jobs/era5_get.sbatch
 #
 # The job submit limit on Atos does not allow one array task per request, so 8 tasks
 # share the work: task k takes requests k, k+8, k+16, ... and runs them one after another.
@@ -18,7 +19,7 @@ set -uo pipefail
 cd "${SLURM_SUBMIT_DIR}"
 source env.sh
 
-LIST="$EA_WORK/mars/requests/tasks.txt"
+LIST="$EA_WORK/mars/requests/${TASKS:-tasks.txt}"   # sbatch --export=ALL,TASKS=<list> to pick another list
 N=${SLURM_ARRAY_TASK_COUNT:-8}
 K=${SLURM_ARRAY_TASK_ID:-1}
 cd "$EA_WORK/mars"

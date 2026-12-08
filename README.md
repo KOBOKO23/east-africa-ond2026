@@ -52,6 +52,8 @@ cd ~/east-africa-ond2026 && git pull && source env.sh
 | `scripts/03_get_chirps.py` | Downloads CHIRPS v3 daily (final, or prelim for recent weeks), cuts to domain | `raw/chirps/*.nc` |
 | `scripts/08_get_tamsat.py` | Downloads TAMSAT v3.1 daily 0.25 deg once, cuts to domain and Aug to Dec, one file per year (`--find` to test) | `raw/tamsat/tamsat31_p25_<year>_ea.nc` |
 | `scripts/09_get_imerg.py` | IMERG V07 Late daily, domain only (OPeNDAP subset), 2001 to 2026; needs `~/.netrc` for Earthdata (`--test DATE` to test) | `raw/imerg/imerg_late_v07_<year>_ea.nc` |
+| `scripts/10_ecmwf_extended_requests.py` | MARS requests for ECMWF extended range forecasts (tp to day 46, Mon and Thu from 1 Sep 2026) and 20 year reforecasts; `--probe` checks MARS first | `raw/ecmwf_fc/ext/*.grib` |
+| `scripts/11_get_indices.py` | MJO RMM (BoM), Nino3.4 ERSSTv5 (CPC), DMI HadISST (PSL), raw text with download date | `raw/indices/*.txt` |
 | `scripts/04_era5_daily.py` (or `jobs/era5_daily.sbatch`) | ERA5 GRIB to daily netCDF; rain on UTC days and on the KMD 06 EAT day | `processed/{circulation,moisture,rainfall}/era5_*_daily_*.nc` |
 | `scripts/05_climatology.py` | Monthly and pentad rainfall statistics on the 0.25 deg grid (1991 to 2020, and 2001 to 2020 for all products), smoothed daily climatology of ERA5 fields | `processed/climatology/*.nc` |
 | `scripts/06_station_vs_grid.py` | KMD against TAMSAT, IMERG, ERA5 (validation) and CHIRPS (consistency) at the 38 stations, daily and monthly, with a day offset check | `processed/verification/station_vs_grid_*.csv` |

@@ -1,11 +1,19 @@
 """Write one MARS request file per year and field group for ERA5 over the domain.
 
 Groups:
-  pl : u, v, q, w, z at 850, 700, 500, 200 hPa, 00/06/12/18 UTC
-  sl : TCWV, vertically integrated moisture flux (east, north) and its divergence, MSLP, SST
-  tp : total precipitation (forecast field, hourly steps from 06 and 18 UTC)
+  pl   : u, v, q, w, z at 850, 700, 500, 200 hPa, 00/06/12/18 UTC
+  sl   : TCWV, vertically integrated moisture flux (east, north) and its divergence, MSLP, SST
+  tp   : total precipitation (forecast field, hourly steps from 06 and 18 UTC)
+  sstm : monthly mean SST over the tropical oceans (30S to 30N, all longitudes, 1 deg),
+         every month, for Nino3.4 and the two IOD poles (stream moda)
 
-Only the season months (Aug to Dec) are requested, for 1991 to 2026.
+pl, sl and tp: season months (Aug to Dec) only, for 1991 to 2026. tp also goes back to
+1980 (era5.tp_first_year) so index regressions use 1980 to 2026.
+
+Each run writes its own task list (--tasks-file), so a running job is never disturbed:
+  python3 scripts/02_era5_requests.py --groups tp --first-year 1980 --last-year 1990 --tasks-file tasks_tp1980.txt
+  python3 scripts/02_era5_requests.py --groups sstm --tasks-file tasks_sstm.txt
+  sbatch --export=ALL,TASKS=tasks_sstm.txt jobs/era5_get.sbatch
 Requests go to $EA_WORK/mars/requests; GRIB lands in $EA_DATA/raw/era5/<group>/.
 
 Run:   source env.sh && python3 scripts/02_era5_requests.py
@@ -51,6 +59,14 @@ def date_range(year: int, m0: int, m1: int) -> str | None:
     return f"{first:%Y-%m-%d}/to/{last:%Y-%m-%d}"
 
 
+def monthly_dates(year: int, m0: int, m1: int) -> str | None:
+    """First-of-month dates for monthly means, only months that are complete and published."""
+    latest = dt.date.today() - dt.timedelta(days=LATENCY_DAYS)
+    ds = [dt.date(year, m, 1) for m in range(m0, m1 + 1)
+          if dt.date(year, m, calendar.monthrange(year, m)[1]) < latest]
+    return "/".join(f"{d:%Y-%m-%d}" for d in ds) if ds else None
+
+
 def chunks(year: int, months: list[int]):
     """(expver, first month, last month) pieces for one year."""
     m0, m1 = min(months), max(months)
@@ -79,6 +95,11 @@ def request(group: str, expver: str, dates: str, cfg: dict, target: str) -> str:
         params = "/".join(PARAM_CODES[p] for p in e["sl_params"] if p != "tp")
         body = ["type=an", "levtype=sfc", f"param={params}",
                 f"time={'/'.join(t + ':00' for t in e['times'])}"]
+    elif group == "sstm":
+        common = [c for c in common if not c.startswith(("grid=", "area="))]
+        common += ["grid=1.0/1.0", "area=30/-180/-30/180"]
+        body = ["type=an", "levtype=sfc", f"param={PARAM_CODES['sst']}"]
+        common = [c if not c.startswith("stream=") else "stream=moda" for c in common]
     elif group == "tp":
         body = ["type=fc", "levtype=sfc", f"param={PARAM_CODES['tp']}",
                 "time=06:00/18:00", "step=1/to/12"]
@@ -94,6 +115,8 @@ def main() -> None:
     ap.add_argument("--groups", nargs="+", default=["pl", "sl", "tp"])
     ap.add_argument("--first-year", type=int, default=e["first_year"])
     ap.add_argument("--last-year", type=int, default=e["last_year"])
+    ap.add_argument("--tasks-file", default="tasks.txt",
+                    help="task list name; use a new one while another job is running")
     args = ap.parse_args()
 
     reqdir = config.path(cfg, "work", "mars", "requests")
@@ -103,11 +126,16 @@ def main() -> None:
         outdir = config.path(cfg, "raw", "era5", group)
         outdir.mkdir(parents=True, exist_ok=True)
         for year in range(args.first_year, args.last_year + 1):
-            for expver, m0, m1 in chunks(year, e["months"]):
-                dates = date_range(year, m0, m1)
+            months = list(range(1, 13)) if group == "sstm" else e["months"]
+            for expver, m0, m1 in chunks(year, months):
+                if group == "sstm":
+                    dates = monthly_dates(year, m0, m1)
+                else:
+                    dates = date_range(year, m0, m1)
                 if dates is None:
                     continue
-                d0, d1 = (x.replace("-", "") for x in dates.split("/to/"))
+                d0, d1 = (x.replace("-", "") for x in (dates.split("/to/") if "/to/" in dates
+                                                        else (dates.split("/")[0], dates.split("/")[-1])))
                 # the end date is in the name, so a later rerun of a partial month makes a new file
                 tag = f"era5_{group}_{d0}_{d1}_e{expver}"
                 target = outdir / f"{tag}.grib"
@@ -118,11 +146,11 @@ def main() -> None:
                 req.write_text(text)
                 tasks.append(str(req))
     # the job reads this list by task number, so the order never shifts while it runs
-    (reqdir / "tasks.txt").write_text("\n".join(tasks) + "\n")
+    (reqdir / args.tasks_file).write_text("\n".join(tasks) + "\n")
     n = len(tasks)
-    print(f"{n} request files in {reqdir}")
+    print(f"{n} request files in {reqdir}, listed in {args.tasks_file}")
     if n:
-        print("Submit with:  sbatch jobs/era5_get.sbatch   (8 tasks share the requests)")
+        print(f"Submit with:  sbatch --export=ALL,TASKS={args.tasks_file} jobs/era5_get.sbatch")
     else:
         print("Nothing to do.")
 

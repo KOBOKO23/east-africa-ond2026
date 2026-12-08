@@ -48,6 +48,8 @@ era5:
   months: [8, 9, 10, 11, 12]
   first_year: 1991
   last_year: 2026
+  tp_first_year: 1980   # rainfall only, for 1980 to 2026 index regressions
+  sstm_first_year: 1980 # monthly tropical SST for Nino3.4 and IOD poles
 
 chirps:
   version: "3.0"
