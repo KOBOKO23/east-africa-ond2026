@@ -2,7 +2,7 @@
 
 Evolution, drivers and ECMWF predictability of the October to December 2026
 short rains over East Africa, with Kenya as the detailed case study.
-Philip Koboko and Bohn.
+Philip Koboko and Linus (Bonn).
 
 Main question: how did OND 2026 rainfall depart from what a strong El Niño and
 positive IOD year would predict, and which atmospheric processes explain the
