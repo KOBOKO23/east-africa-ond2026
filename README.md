@@ -93,7 +93,8 @@ Settings (domain, periods, ERA5 fields) are in `config/project.yml`.
 - TAMSAT variable `rfe_filled` (estimates for every day).
 - Day matching with KMD (24 h to 06 EAT on day D): CHIRPS, IMERG and TAMSAT day D-1;
   ERA5 `tp_kmd` (03 to 03 UTC) same label. `station_vs_grid_lags.csv` checks this.
-  The TAMSAT window is still to be confirmed from its file metadata.
+  TAMSAT day D is 06:15 UTC on D to 06:15 UTC on D+1 (file attribute `day_begins`),
+  so its day D-1 covers 20.75 h of KMD day D; CHIRPS and IMERG day D-1 cover 21 h.
 - Common grid 0.25 deg, centres at x.125. IMERG 0.1 deg is averaged by area (exact for
   these aligned grids); ERA5 grid points are interpolated to the centres.
 - Baselines: 1991 to 2020 (CHIRPS, TAMSAT, ERA5) and 2001 to 2020 for all products,

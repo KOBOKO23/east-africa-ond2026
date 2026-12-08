@@ -9,8 +9,9 @@ Products and their role
 Day matching
 - A KMD reading on day D is the 24 h to 06 EAT (03 UTC) on D, so most of it fell on D-1.
 - CHIRPS and IMERG days are UTC calendar days: product day D-1 is matched to KMD day D.
-- TAMSAT: same matching as CHIRPS until its accumulation window is confirmed from the
-  file metadata (08_get_tamsat.py prints it).
+- TAMSAT v3.1 day D runs from 06:15 UTC on D to 06:15 UTC on D+1 (time attribute
+  day_begins = 06:15). TAMSAT day D-1 overlaps KMD day D (03 to 03 UTC) for 20.75 h,
+  and TAMSAT day D not at all, so TAMSAT day D-1 is matched to KMD day D.
 - ERA5 tp_kmd uses the KMD window (03 to 03 UTC) and the same label: no shift.
 - A lag table checks this: daily correlation with KMD for product day D-1, D and D+1.
   The matched lag should give the highest correlation for every product.
