@@ -1,12 +1,18 @@
 """MARS requests for ECMWF extended range forecasts (ENS to day 46) and their reforecasts.
 
+(Run dates: odd days of the month. See Streams below.)
+
 What is requested
 - Field: total precipitation (228.128), accumulated from the start, every 24 h to day 46
   (step 0 to 1104 h). Daily and weekly totals are differences of these.
-- Forecasts: 00 UTC runs on Mondays and Thursdays (the days the reforecasts are made),
+- Streams: the extended range ensemble has its own streams since cycle 48r1:
+  eefo (forecasts) and eefh (reforecasts). enfo/enfh hold the medium range only.
+  Checked with mars list on 8 Dec 2026: eefo runs daily with 1 control + 100 members to
+  step 1104; eefh is produced on the odd days of each month, 10 members x 20 years.
+- Forecasts: 00 UTC runs on the odd days of each month (the reforecast days),
   1 Sep 2026 to yesterday; rerun later in the season for the remaining dates.
   Control (cf) and all perturbed members (pf).
-- Reforecasts (stream enfh): for each forecast date, the same calendar day in each of the
+- Reforecasts (stream eefh): for each forecast date, the same calendar day in each of the
   past 20 years (hdate), control and perturbed members. They give the model's own
   climate for anomalies and terciles, and the hindcast skill.
 - Domain as in config/project.yml, on a 0.5 deg grid (weekly verification scale).
@@ -14,9 +20,9 @@ What is requested
 Step 1, check first (MARS keywords for the extended range change with model cycles):
   python3 scripts/10_ecmwf_extended_requests.py --probe
   mars $EA_WORK/mars/ext/probe.req > ext_probe.txt 2>&1
-  The probe lists, for one Monday and one Tuesday in November: forecast members and
-  steps (enfo), and reforecast dates and members (enfh). Check the member counts, the
-  last step (1104) and whether Tuesday has extended range steps too.
+  The probe lists, for one odd and one even day in November: forecast members and
+  steps (eefo), and reforecast dates and members (eefh). Check the member counts, the
+  last step (1104) and that reforecasts exist on the odd day.
 
 Step 2, retrieve:
   python3 scripts/10_ecmwf_extended_requests.py
@@ -38,13 +44,13 @@ HYEARS = 20
 FC_MEMBERS = "1/to/100"     # perturbed members; confirm with the probe
 HC_MEMBERS = "1/to/10"
 FIRST = dt.date(2026, 9, 1)
-PROBE_DATES = (dt.date(2026, 11, 2), dt.date(2026, 11, 3))   # Monday, Tuesday
+PROBE_DATES = (dt.date(2026, 11, 3), dt.date(2026, 11, 4))   # reforecast day, other day
 
 
 def run_dates(first: dt.date, last: dt.date) -> list[dt.date]:
     d, out = first, []
     while d <= last:
-        if d.weekday() in (0, 3):           # Monday, Thursday
+        if d.day % 2 == 1:                  # odd days: eefh reforecast production days
             out.append(d)
         d += dt.timedelta(days=1)
     return out
@@ -64,9 +70,9 @@ def retrieve(kind: str, d: dt.date, area: str, target: str) -> str:
             "time=00:00", f"step=0/to/{LAST_STEP}/by/24", "type=cf/pf",
             f"area={area}", f"grid={GRID}", f'target="{target}"']
     if kind == "fc":
-        body += ["stream=enfo", f"number={FC_MEMBERS}"]
+        body += ["stream=eefo", f"number={FC_MEMBERS}"]
     else:
-        body += ["stream=enfh", f"number={HC_MEMBERS}", f"hdate={hdates(d)}"]
+        body += ["stream=eefh", f"number={HC_MEMBERS}", f"hdate={hdates(d)}"]
     return "retrieve,\n  " + ",\n  ".join(body) + "\n"
 
 
@@ -74,11 +80,11 @@ def probe(path) -> None:
     parts = []
     for d in PROBE_DATES:
         for t in ("cf", "pf"):
-            parts.append(f"list,\n  class=od, expver=1, stream=enfo, levtype=sfc, param={PARAM},\n"
+            parts.append(f"list,\n  class=od, expver=1, stream=eefo, levtype=sfc, param={PARAM},\n"
                          f"  date={d:%Y-%m-%d}, time=00:00, type={t}, step={LAST_STEP},\n  output=table\n")
     d = PROBE_DATES[0]
     for t in ("cf", "pf"):
-        parts.append(f"list,\n  class=od, expver=1, stream=enfh, levtype=sfc, param={PARAM},\n"
+        parts.append(f"list,\n  class=od, expver=1, stream=eefh, levtype=sfc, param={PARAM},\n"
                      f"  date={d:%Y-%m-%d}, time=00:00, type={t}, step={LAST_STEP},\n  output=table\n")
     path.write_text("\n".join(parts))
 
