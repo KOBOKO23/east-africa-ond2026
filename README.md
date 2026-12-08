@@ -50,9 +50,11 @@ cd ~/east-africa-ond2026 && git pull && source env.sh
 | `scripts/02_era5_requests.py` | Writes MARS request files for ERA5, 1991 to 2026, Aug to Dec | `work/mars/requests/*.req` |
 | `jobs/era5_get.sbatch` | Runs the MARS requests, 8 array tasks sharing them; resubmit to fill gaps | `raw/era5/{pl,sl,tp}/*.grib` |
 | `scripts/03_get_chirps.py` | Downloads CHIRPS v3 daily (final, or prelim for recent weeks), cuts to domain | `raw/chirps/*.nc` |
+| `scripts/08_get_tamsat.py` | Downloads TAMSAT v3.1 daily 0.25 deg once, cuts to domain and Aug to Dec, one file per year (`--find` to test) | `raw/tamsat/tamsat31_p25_<year>_ea.nc` |
+| `scripts/09_get_imerg.py` | IMERG V07 Late daily, domain only (OPeNDAP subset), 2001 to 2026; needs `~/.netrc` for Earthdata (`--test DATE` to test) | `raw/imerg/imerg_late_v07_<year>_ea.nc` |
 | `scripts/04_era5_daily.py` (or `jobs/era5_daily.sbatch`) | ERA5 GRIB to daily netCDF; rain on UTC days and on the KMD 06 EAT day | `processed/{circulation,moisture,rainfall}/era5_*_daily_*.nc` |
-| `scripts/05_climatology.py` | 1991 to 2020 monthly and pentad rainfall statistics, smoothed daily climatology of ERA5 fields | `processed/climatology/*.nc` |
-| `scripts/06_station_vs_grid.py` | KMD against CHIRPS and ERA5 at the 38 stations, daily and monthly | `processed/verification/station_vs_grid_*.csv` |
+| `scripts/05_climatology.py` | Monthly and pentad rainfall statistics on the 0.25 deg grid (1991 to 2020, and 2001 to 2020 for all products), smoothed daily climatology of ERA5 fields | `processed/climatology/*.nc` |
+| `scripts/06_station_vs_grid.py` | KMD against TAMSAT, IMERG, ERA5 (validation) and CHIRPS (consistency) at the 38 stations, daily and monthly, with a day offset check | `processed/verification/station_vs_grid_*.csv` |
 | `scripts/07_maps_monthly.py` | Percent of normal and tercile maps for each complete 2026 month | `figures/maps/*.png` |
 | `scripts/refresh.sh` | Reruns everything that has data; use after each download | all of the above |
 
@@ -82,6 +84,20 @@ Settings (domain, periods, ERA5 fields) are in `config/project.yml`.
   Kipevu to Kabete, Butere to Ngong, Kabarak to Kitui.
 - 38 transcription readings are uncertain and carry a note in `qc_note`;
   none have been changed.
+- Roles of the gridded products. Validation: TAMSAT v3.1, IMERG V07 Late, ERA5.
+  Consistency only: CHIRPS v3, which blends Kenyan GTS station reports, so its agreement
+  with KMD is partly by construction. CHIRPS v3 rnl also splits pentads into days with
+  ERA5, so it is not independent of ERA5 at daily scale; main statistics are pentad and monthly.
+- IMERG Late (no gauge correction) is used for every year, baseline and 2026, so all
+  anomalies come from one algorithm. Final arrives about 3.5 months late.
+- TAMSAT variable `rfe_filled` (estimates for every day).
+- Day matching with KMD (24 h to 06 EAT on day D): CHIRPS, IMERG and TAMSAT day D-1;
+  ERA5 `tp_kmd` (03 to 03 UTC) same label. `station_vs_grid_lags.csv` checks this.
+  The TAMSAT window is still to be confirmed from its file metadata.
+- Common grid 0.25 deg, centres at x.125. IMERG 0.1 deg is averaged by area (exact for
+  these aligned grids); ERA5 grid points are interpolated to the centres.
+- Baselines: 1991 to 2020 (CHIRPS, TAMSAT, ERA5) and 2001 to 2020 for all products,
+  the only one for IMERG. Results are reported against both.
 
 ## Domain and periods
 

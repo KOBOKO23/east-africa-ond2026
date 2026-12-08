@@ -1,17 +1,25 @@
 """Compare KMD station rainfall with gridded products at the station points.
 
-Products: CHIRPS v3 (final, plus prelim where final is not yet out) and ERA5.
+Products and their role
+- validation (independent of the KMD gauges in this period, as far as is known):
+  TAMSAT v3.1 (rfe_filled), IMERG V07 Late (no gauge correction), ERA5 (reanalysis)
+- consistency check only: CHIRPS v3, which blends Kenyan GTS station reports, so
+  agreement with KMD is partly by construction.
 
 Day matching
-- A KMD reading on day D is the 24 h to 06 EAT on D, so most of it fell on D-1.
-  CHIRPS days are calendar (UTC) days, so KMD day D is compared with CHIRPS day D-1.
-- ERA5 tp_kmd uses the same 03 to 03 UTC window as KMD and the same label.
-- Monthly totals are compared on the KMD months; a station month is used only when
-  KMD has at least 25 days with a rainfall value.
+- A KMD reading on day D is the 24 h to 06 EAT (03 UTC) on D, so most of it fell on D-1.
+- CHIRPS and IMERG days are UTC calendar days: product day D-1 is matched to KMD day D.
+- TAMSAT: same matching as CHIRPS until its accumulation window is confirmed from the
+  file metadata (08_get_tamsat.py prints it).
+- ERA5 tp_kmd uses the KMD window (03 to 03 UTC) and the same label: no shift.
+- A lag table checks this: daily correlation with KMD for product day D-1, D and D+1.
+  The matched lag should give the highest correlation for every product.
+- Monthly totals use the KMD months; a station month counts only when KMD and the
+  product both have at least 25 days.
 
-Output: $EA_DATA/processed/verification/station_vs_grid_daily.csv
-        $EA_DATA/processed/verification/station_vs_grid_monthly.csv
-        $EA_DATA/processed/verification/station_vs_grid_summary.csv
+Output in $EA_DATA/processed/verification/:
+  station_vs_grid_daily.csv, station_vs_grid_monthly.csv,
+  station_vs_grid_summary.csv, station_vs_grid_lags.csv
 
 Run:  source env.sh && python3 scripts/06_station_vs_grid.py
 """
@@ -27,22 +35,46 @@ from ea_ond2026 import config, kmd, stations
 MIN_DAYS = 25
 
 
-def chirps_2026(cfg) -> xr.DataArray | None:
-    folder = config.path(cfg, "raw", "chirps")
-    final = sorted(folder.glob("chirps3_final_*_2026_ea.nc"))
-    prelim = sorted(folder.glob("chirps3_prelim_*_2026_ea.nc"))
-    parts = [xr.open_dataset(f) for f in prelim + final]        # final last, so it wins
+def latest_wins(files) -> xr.DataArray | None:
+    """Join files in order; where days repeat, the later file wins."""
+    parts = [xr.open_dataset(f) for f in files]
     if not parts:
         return None
-    das = [p[list(p.data_vars)[0]] for p in parts]
-    da = xr.concat(das, dim="time").sortby("time")
-    _, idx = np.unique(da["time"].values[::-1], return_index=True)
-    return da.isel(time=np.sort(len(da["time"]) - 1 - idx))
+    das = [p["precip"] if "precip" in p else p[list(p.data_vars)[0]] for p in parts]
+    da = xr.concat(das, dim="time").sortby("time", ascending=True)
+    t = da["time"].values
+    order = np.arange(len(t))
+    keep = pd.Series(order, index=t).groupby(level=0).last().values
+    return da.isel(time=np.sort(keep))
 
 
-def era5_2026(cfg) -> xr.DataArray | None:
+def chirps_2026(cfg):
+    folder = config.path(cfg, "raw", "chirps")
+    return latest_wins(sorted(folder.glob("chirps3_prelim_*_2026_ea.nc")) +
+                       sorted(folder.glob("chirps3_final_*_2026_ea.nc")))
+
+
+def tamsat_2026(cfg):
+    return latest_wins(sorted(config.path(cfg, "raw", "tamsat").glob("tamsat31_p25_2026_ea.nc")))
+
+
+def imerg_2026(cfg):
+    return latest_wins(sorted(config.path(cfg, "raw", "imerg").glob("imerg_late_v07_2026_ea.nc")))
+
+
+def era5_2026(cfg):
     f = config.path(cfg, "processed", "rainfall", "era5_tp_daily_2026.nc")
     return xr.open_dataset(f)["tp_kmd"] if f.exists() else None
+
+
+# name: (loader, days added to the product date to match the KMD label, role)
+PRODUCTS = {
+    "tamsat": (tamsat_2026, 1, "validation"),
+    "imerg": (imerg_2026, 1, "validation"),
+    "era5": (era5_2026, 0, "validation"),
+    "chirps": (chirps_2026, 1, "consistency"),
+}
+LAGS = (-1, 0, 1)
 
 
 def main() -> None:
@@ -53,21 +85,28 @@ def main() -> None:
     outdir.mkdir(parents=True, exist_ok=True)
 
     daily = obs[["date", "station_code", "station_name", "rain_mm"]].rename(columns={"rain_mm": "kmd"})
-    used = []
-    ch = chirps_2026(cfg)
-    if ch is not None:
-        g = stations.at_stations(ch, st)
-        g["date"] = g["date"] + pd.Timedelta(days=1)            # CHIRPS D-1 matched to KMD D
-        daily = daily.merge(g.rename(columns={"value": "chirps"}), on=["date", "station_code"], how="left")
-        used.append("chirps")
-    e5 = era5_2026(cfg)
-    if e5 is not None:
-        g = stations.at_stations(e5, st)
-        daily = daily.merge(g.rename(columns={"value": "era5"}), on=["date", "station_code"], how="left")
-        used.append("era5")
+    used, lag_rows = [], []
+    for name, (loader, shift, role) in PRODUCTS.items():
+        da = loader(cfg)
+        if da is None:
+            continue
+        g = stations.at_stations(da, st).rename(columns={"value": name})
+        for lag in LAGS:            # lag 0 is the matched day; -1 and +1 are the neighbours
+            t = g.copy()
+            t["date"] = t["date"] + pd.Timedelta(days=shift + lag)
+            m = obs[["date", "station_code", "rain_mm"]].merge(t, on=["date", "station_code"]).dropna()
+            lag_rows.append({"product": name, "role": role,
+                             "product_day_vs_kmd_label": f"D{-(shift + lag):+d}".replace("+0", ""),
+                             "matched": lag == 0, "pairs": len(m),
+                             "daily_corr": m["rain_mm"].corr(m[name]) if len(m) > 2 else np.nan})
+        g["date"] = g["date"] + pd.Timedelta(days=shift)
+        daily = daily.merge(g, on=["date", "station_code"], how="left")
+        used.append(name)
     if not used:
-        print("No 2026 gridded rainfall on disk yet (CHIRPS or ERA5). Nothing to compare.")
+        print("No 2026 gridded rainfall on disk yet. Nothing to compare.")
         return
+    lags = pd.DataFrame(lag_rows)
+    lags.to_csv(outdir / "station_vs_grid_lags.csv", index=False, float_format="%.3f")
     daily.to_csv(outdir / "station_vs_grid_daily.csv", index=False, float_format="%.2f")
 
     daily["month"] = daily["date"].dt.to_period("M").astype(str)
@@ -95,6 +134,7 @@ def main() -> None:
             continue
         summ.append({
             "product": p,
+            "role": PRODUCTS[p][2],
             "daily_pairs": len(d),
             "daily_corr": d["kmd"].corr(d[p]),
             "daily_bias_mm": (d[p] - d["kmd"]).mean(),
@@ -106,6 +146,8 @@ def main() -> None:
     s = pd.DataFrame(summ)
     s.to_csv(outdir / "station_vs_grid_summary.csv", index=False, float_format="%.3f")
     print(s.to_string(index=False))
+    print("\nDaily correlation by day offset (the matched offset should be highest):")
+    print(lags.pivot(index="product", columns="product_day_vs_kmd_label", values="daily_corr").round(3).to_string())
     print(f"\nwrote {outdir}")
 
 
