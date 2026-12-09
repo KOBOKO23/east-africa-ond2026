@@ -34,10 +34,10 @@ def test_kmd_day_labels():
     h = era5.hourly_precip(_fc_tp(days=4))
     d = era5.daily_totals(h)
     # first hour is 07 UTC on 1 Oct, so the first complete KMD day (03 to 03 UTC)
-    # is 2 Oct 03 UTC to 3 Oct 03 UTC, labelled 3 Oct
+    # is 2 Oct 03 UTC to 3 Oct 03 UTC, labelled by its start day, 2 Oct
     kmd = d["tp_kmd"].dropna("time", how="all")
     utc = d["tp_utc"].dropna("time", how="all")
-    assert pd.Timestamp(kmd["time"].values[0]) == pd.Timestamp("2026-10-03")
+    assert pd.Timestamp(kmd["time"].values[0]) == pd.Timestamp("2026-10-02")
     # first complete UTC day is 2 Oct
     assert pd.Timestamp(utc["time"].values[0]) == pd.Timestamp("2026-10-02")
 
@@ -76,3 +76,17 @@ def test_daily_anomaly_zero_for_constant_field():
     c = clim.daily_clim(da, 1991, 1995, window=5)
     a = clim.daily_anomaly(da.sel(time="1993-10"), c)
     assert np.allclose(a.values, 0.0, equal_nan=True) or np.nanmax(np.abs(a.values)) < 1e-9
+
+
+def test_monthly_ignores_sea_points_and_masks_gappy_cells():
+    import xarray as xr
+    t = pd.date_range("2001-10-01", "2001-11-30")
+    a = np.ones((len(t), 2, 2))
+    a[:, 0, 0] = np.nan            # sea point, never any data
+    a[5, 1, 1] = np.nan            # one missing day at one land point in October
+    da = xr.DataArray(a, dims=("time", "latitude", "longitude"),
+                      coords={"time": t, "latitude": [0, 1], "longitude": [0, 1]})
+    m = clim.monthly(da, "sum")
+    assert m.sizes["time"] == 2
+    assert np.isnan(m.values[0, 0, 0]) and np.isnan(m.values[0, 1, 1])
+    assert m.values[0, 0, 1] == 31 and m.values[1, 1, 1] == 30

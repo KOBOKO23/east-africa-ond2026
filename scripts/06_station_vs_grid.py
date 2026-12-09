@@ -7,14 +7,16 @@ Products and their role
   agreement with KMD is partly by construction.
 
 Day matching
-- A KMD reading on day D is the 24 h to 06 EAT (03 UTC) on D, so most of it fell on D-1.
-- CHIRPS and IMERG days are UTC calendar days: product day D-1 is matched to KMD day D.
-- TAMSAT v3.1 day D runs from 06:15 UTC on D to 06:15 UTC on D+1 (time attribute
-  day_begins = 06:15). TAMSAT day D-1 overlaps KMD day D (03 to 03 UTC) for 20.75 h,
-  and TAMSAT day D not at all, so TAMSAT day D-1 is matched to KMD day D.
-- ERA5 tp_kmd uses the KMD window (03 to 03 UTC) and the same label: no shift.
-- A lag table checks this: daily correlation with KMD for product day D-1, D and D+1.
-  The matched lag should give the highest correlation for every product.
+- The KMD daily records file the 24 h ending at 06 EAT (03 UTC) under the PREVIOUS day,
+  the day most of the rain fell: KMD day D covers 03 UTC on D to 03 UTC on D+1.
+  This was established from the data (9 Dec 2026): CHIRPS and TAMSAT day D correlate
+  with KMD day D at 0.44 and 0.34, against 0.25 and 0.19 for product day D-1.
+- CHIRPS and IMERG day D (00 to 24 UTC) overlap KMD day D for 21 h; TAMSAT day D
+  (06:15 UTC on D to 06:15 UTC on D+1, file attribute day_begins) for 20.75 h.
+  All three are matched on the same date.
+- ERA5 tp_kmd uses the KMD window (03 to 03 UTC) labelled by its start day: no shift.
+- A lag table keeps checking this: daily correlation with KMD for product day D-1, D
+  and D+1. The matched offset (D) should give the highest correlation for every product.
 - Monthly totals use the KMD months; a station month counts only when KMD and the
   product both have at least 25 days.
 
@@ -70,10 +72,10 @@ def era5_2026(cfg):
 
 # name: (loader, days added to the product date to match the KMD label, role)
 PRODUCTS = {
-    "tamsat": (tamsat_2026, 1, "validation"),
-    "imerg": (imerg_2026, 1, "validation"),
+    "tamsat": (tamsat_2026, 0, "validation"),
+    "imerg": (imerg_2026, 0, "validation"),
     "era5": (era5_2026, 0, "validation"),
-    "chirps": (chirps_2026, 1, "consistency"),
+    "chirps": (chirps_2026, 0, "consistency"),
 }
 LAGS = (-1, 0, 1)
 

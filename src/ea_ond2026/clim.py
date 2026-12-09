@@ -27,15 +27,17 @@ def monthly(da, how: str = "sum"):
     """Calendar month totals (rain) or means (everything else) per year."""
     r = da.resample(time="1MS")
     out = r.sum(min_count=1) if how == "sum" else r.mean()
-    # a month is kept only if every day of it is present
-    n = da.resample(time="1MS").count()
-    if isinstance(n, xr.Dataset):
-        n = n[list(n.data_vars)[0]]
-    days = out["time"].dt.days_in_month
-    full = (n == days)
-    while full.ndim > 1:
-        full = full.all(dim=[d for d in full.dims if d != "time"][0])
-    return out.sel(time=full)
+    first = da[list(da.data_vars)[0]] if isinstance(da, xr.Dataset) else da
+    space = [d for d in first.dims if d != "time"]
+    # a month is kept if every day of it is in the record (a day counts when any grid
+    # point has a value; sea and lake points without data do not matter) ...
+    present = first.notnull().any(space) if space else first.notnull()
+    ndays = present.resample(time="1MS").sum()
+    days = ndays["time"].dt.days_in_month
+    out = out.sel(time=(ndays == days).values)
+    # ... and a grid point is masked in a month where it misses any day
+    ncell = da.resample(time="1MS").count().sel(time=out["time"])
+    return out.where(ncell == out["time"].dt.days_in_month)
 
 
 def pentads(da, how: str = "sum"):

@@ -5,8 +5,10 @@ Day conventions
   00, 06, 12 and 18 UTC, labelled by the UTC date.
 - Precipitation, two daily totals:
     tp_utc  00 to 24 UTC, labelled by that date (matches CHIRPS, TAMSAT and IMERG days)
-    tp_kmd  03 to 03 UTC (06 to 06 EAT), labelled by the day it ends, which is the
-            day KMD files the gauge reading under
+    tp_kmd  03 to 03 UTC (06 to 06 EAT), labelled by the day it starts. The KMD daily
+            records file the 06 EAT reading under the previous day (the day most of the
+            rain fell); this was confirmed from the data: CHIRPS and TAMSAT day D agree
+            best with KMD day D (06_station_vs_grid.py lag table, 9 Dec 2026)
   Days with fewer than 24 hourly values are left as NaN.
 """
 
@@ -84,7 +86,7 @@ def daily_totals(hourly: xr.DataArray) -> xr.Dataset:
     vt = pd.DatetimeIndex(hourly["valid_time"].values)
     eps = pd.Timedelta(seconds=1)
     utc_day = (vt - eps).normalize()
-    kmd_day = (vt - KMD_OFFSET - eps).normalize() + pd.Timedelta(days=1)
+    kmd_day = (vt - KMD_OFFSET - eps).normalize()
     out = {}
     for name, labels in (("tp_utc", utc_day), ("tp_kmd", kmd_day)):
         h = hourly.assign_coords(day=("valid_time", labels))
@@ -96,7 +98,7 @@ def daily_totals(hourly: xr.DataArray) -> xr.Dataset:
     for v in ds.data_vars:
         ds[v].attrs["units"] = "mm"
     ds["tp_utc"].attrs["long_name"] = "precipitation 00 to 24 UTC"
-    ds["tp_kmd"].attrs["long_name"] = "precipitation 03 to 03 UTC, labelled by end day (KMD reading day)"
+    ds["tp_kmd"].attrs["long_name"] = "precipitation 03 to 03 UTC, labelled by start day (KMD record day)"
     return ds
 
 
