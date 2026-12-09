@@ -8,7 +8,7 @@ Groups:
          every month, for Nino3.4 and the two IOD poles (stream moda)
   mjo_u  : u at 850 and 200 hPa, 15S to 15N, all longitudes, 2.5 deg, 00/06/12/18 UTC,
            every month, for the MJO index (12_mjo_rmm.py)
-  mjo_olr: top net thermal radiation (forecast, steps 1 to 12 from 06 and 18 UTC), same
+  mjo_olr: top net thermal radiation (forecast, steps 1 to 12 by 1 from 06 and 18 UTC), same
            belt and grid, every month; OLR = -ttr / seconds
 
 pl, sl and tp: season months (Aug to Dec) only, for 1991 to 2026. tp also goes back to
@@ -26,6 +26,9 @@ Then:  sbatch jobs/era5_get.sbatch   (8 array tasks share the requests)
 
 Dates later than about 6 days before today are left out; rerun this script after
 the season ends to fetch the rest. Files already on disk are skipped.
+
+Forecast steps are written with an explicit increment (step=1/to/12/by/1): without
+"by/1" MARS returns only the first step of each forecast (found 9 Dec 2026).
 
 ERA5 in MARS: final data is expver=1. The most recent two to three months are only in
 the preliminary ERA5T stream, expver=5. For 2026 this script asks for Aug and Sep with
@@ -114,10 +117,10 @@ def request(group: str, expver: str, dates: str, cfg: dict, target: str) -> str:
                     "time=00:00/06:00/12:00/18:00"]
         else:
             body = ["type=fc", "levtype=sfc", f"param={PARAM_CODES['ttr']}",
-                    "time=06:00/18:00", "step=1/to/12"]
+                    "time=06:00/18:00", "step=1/to/12/by/1"]
     elif group == "tp":
         body = ["type=fc", "levtype=sfc", f"param={PARAM_CODES['tp']}",
-                "time=06:00/18:00", "step=1/to/12"]
+                "time=06:00/18:00", "step=1/to/12/by/1"]
     else:
         raise ValueError(group)
     return "retrieve,\n  " + ",\n  ".join(body + common) + "\n"
