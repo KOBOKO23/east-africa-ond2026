@@ -68,6 +68,9 @@ def hdates(d: dt.date) -> str:
 def retrieve(kind: str, d: dt.date, area: str, target: str) -> str:
     body = ["class=od", "expver=1", "levtype=sfc", f"param={PARAM}", f"date={d:%Y-%m-%d}",
             "time=00:00", f"step=0/to/{LAST_STEP}/by/24", "type=cf/pf",
+            # MARS counts only the control when cf and pf are asked together and then
+            # reports the request as failed; --check below counts the fields instead
+            "expect=any",
             f"area={area}", f"grid={GRID}", f'target="{target}"']
     if kind == "fc":
         body += ["stream=eefo", f"number={FC_MEMBERS}"]
@@ -89,6 +92,29 @@ def probe(path) -> None:
     path.write_text("\n".join(parts))
 
 
+def expected_fields(kind: str) -> int:
+    steps = LAST_STEP // 24 + 1
+    if kind == "fc":
+        return (1 + int(FC_MEMBERS.split("/")[-1])) * steps
+    return (1 + int(HC_MEMBERS.split("/")[-1])) * HYEARS * steps
+
+
+def check(folder) -> None:
+    """Field count of every file against the expected count (grib_count)."""
+    import subprocess
+    good, bad = 0, []
+    for f in sorted(folder.glob("ext_*_tp_*.grib")):
+        kind = f.name.split("_")[1]
+        n = subprocess.run(["grib_count", str(f)], capture_output=True, text=True).stdout.strip()
+        if n == str(expected_fields(kind)):
+            good += 1
+        else:
+            bad.append((f.name, n, expected_fields(kind)))
+    print(f"{good} complete files")
+    for name, n, e in bad:
+        print(f"INCOMPLETE {name}: {n} fields, expected {e}  (delete it and resubmit)")
+
+
 def main() -> None:
     cfg = config.load()
     ap = argparse.ArgumentParser(description=__doc__.splitlines()[0])
@@ -96,10 +122,15 @@ def main() -> None:
     ap.add_argument("--last", type=dt.date.fromisoformat,
                     default=dt.date.today() - dt.timedelta(days=1))
     ap.add_argument("--no-hindcast", action="store_true")
+    ap.add_argument("--check", action="store_true",
+                    help="count the fields in every file on disk and list incomplete ones")
     args = ap.parse_args()
 
     reqdir = config.path(cfg, "work", "mars", "ext")
     reqdir.mkdir(parents=True, exist_ok=True)
+    if args.check:
+        check(config.path(cfg, "raw", "ecmwf_fc", "ext"))
+        return
     if args.probe:
         probe(reqdir / "probe.req")
         print(f"wrote {reqdir / 'probe.req'}\nrun:  mars {reqdir / 'probe.req'} > ext_probe.txt 2>&1")
