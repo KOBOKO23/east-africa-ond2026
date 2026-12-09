@@ -64,16 +64,31 @@ def indices(d: dict) -> tuple[int, int, int, int]:
 _name_cache: dict[str, list[str]] = {}
 
 
-def file_name(op, day: dt.date) -> str | None:
-    """The daily file name, found from the archive listing (the version letter varies)."""
-    key = f"{day:%Y/%m}"
-    if key not in _name_cache:
+def month_listing(op, year: int, month: int, tries: int = 6) -> list[str]:
+    """File names in one month folder of the archive. Retries; a failure is reported and
+    not remembered, so a later call tries again."""
+    key = f"{year:04d}/{month:02d}"
+    if key in _name_cache:
+        return _name_cache[key]
+    last = None
+    for i in range(tries):
         try:
             html = op.open(f"{ARCHIVE}/{key}/", timeout=120).read().decode("utf-8", "replace")
-            _name_cache[key] = sorted(set(re.findall(r'(3B-DAY-L\.MS\.MRG\.3IMERG\.\d{8}[^"<>]*?\.nc4)', html)))
-        except Exception:  # noqa: BLE001
-            _name_cache[key] = []
-    hits = [n for n in _name_cache[key] if f".{day:%Y%m%d}-" in n]
+            names = sorted(set(re.findall(r'(3B-DAY-L\.MS\.MRG\.3IMERG\.\d{8}[^"<>]*?\.nc4)', html)))
+            if names:
+                _name_cache[key] = names
+                return names
+            last = "listing has no IMERG files"
+        except Exception as exc:  # noqa: BLE001
+            last = exc
+        time.sleep(10 * (i + 1))
+    print(f"  listing {key} failed: {last}", flush=True)
+    return []
+
+
+def file_name(op, day: dt.date) -> str | None:
+    """The daily file name, found from the archive listing (the version letter varies)."""
+    hits = [n for n in month_listing(op, day.year, day.month) if f".{day:%Y%m%d}-" in n]
     return hits[-1] if hits else None
 
 
@@ -170,16 +185,22 @@ def main() -> None:
                 continue
         tmp = config.path(cfg, "work", "tmp", f"imerg_{year}")
         tmp.mkdir(parents=True, exist_ok=True)
+        for m in sorted({x.month for x in days}):      # listings one at a time, before the workers start
+            month_listing(op, year, m)
         try:
             with ThreadPoolExecutor(args.workers) as pool:
                 parts = list(pool.map(lambda day: fetch_day(op, day, d, tmp), days))
         except Exception as exc:  # noqa: BLE001
             print(f"{year}: FAILED ({exc}). Days already fetched are kept; rerun to continue.", flush=True)
             continue
+        missing = [day for day, p in zip(days, parts) if p is None]
         parts = [p for p in parts if p is not None]
         if not parts:
             print(f"{year}: no files found")
             continue
+        if missing:
+            print(f"{year}: {len(missing)} days not found on the server, first {missing[0]}; "
+                  f"saving the {len(parts)} found. Rerun later to fill them.", flush=True)
         da = xr.concat(parts, dim="time").rename("precip").astype("float32")
         da.attrs = {"units": "mm/day", "source": "GPM IMERG V07 Late daily (GPM_3IMERGDL), UTC day"}
         da.to_dataset().to_netcdf(target, encoding={"precip": {"zlib": True, "complevel": 4}})
