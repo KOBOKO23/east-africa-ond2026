@@ -58,7 +58,7 @@ cd ~/east-africa-ond2026 && git pull && source env.sh
 | `scripts/04_era5_daily.py` (or `jobs/era5_daily.sbatch`) | ERA5 GRIB to daily netCDF; rain on UTC days and on the KMD 06 EAT day | `processed/{circulation,moisture,rainfall}/era5_*_daily_*.nc` |
 | `scripts/05_climatology.py` | Monthly and pentad rainfall statistics on the 0.25 deg grid (1991 to 2020, and 2001 to 2020 for all products), smoothed daily climatology of ERA5 fields | `processed/climatology/*.nc` |
 | `scripts/06_station_vs_grid.py` | KMD against TAMSAT, IMERG, ERA5 (validation) and CHIRPS (consistency) at the 38 stations, daily and monthly, with a day offset check | `processed/verification/station_vs_grid_*.csv` |
-| `scripts/07_maps_monthly.py` | Percent of normal and tercile maps for each complete 2026 month | `figures/maps/*.png` |
+| `scripts/07_maps_monthly.py` | Tercile and percent of normal maps, every product x month on one page (OND by default, `--months` for others), dry climate cells in grey, sea in pale blue; agreement map of the validation products | `figures/maps/rain_*.png` |
 | `scripts/refresh.sh` | Reruns everything that has data; use after each download | all of the above |
 
 As data arrives:  `git pull && source env.sh && bash scripts/refresh.sh`
