@@ -70,7 +70,7 @@ def test_main_end_to_end(tmp_path, monkeypatch):
     years = np.arange(1980, 2027)
     rain = pd.DataFrame({k: pd.Series(-(centre[::12][: len(years)] - 100) / 20, index=years)
                          for k in map(str, wk.SEASONS)})
-    monkeypatch.setattr(wk, "kenya_rain", lambda cfg: rain)
+    monkeypatch.setattr(wk, "kenya_rain", lambda cfg, product="ERA5": rain)
     monkeypatch.setattr(wk.config, "path", lambda cfg, key, *p: (tmp_path / key).joinpath(*p))
     monkeypatch.setattr("sys.argv", ["15_walker.py"])
     wk.main()

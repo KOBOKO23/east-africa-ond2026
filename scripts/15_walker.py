@@ -20,7 +20,9 @@ Diagnostics, for October, November, December, the October to November mean (ON, 
                   easterly), the index Linus used
   Each index is placed in its 1980 to 2026 distribution (z score from the 1991 to 2020
   mean and standard deviation, and rank), compared with the wet years, and correlated
-  with Kenya OND rainfall (ERA5, 1980 to 2025), also with Nino3.4 held fixed.
+  with Kenya rainfall, also with Nino3.4 held fixed. Observed rainfall (CHIRPS v3,
+  1991 to 2025) is the main comparison; ERA5 rainfall (1980 to 2025) is shown too, but
+  its link to ERA5 vertical motion is partly built in by the model.
 
 Output:
   processed/drivers/walker_inputs.nc, walker_indices.csv, walker_summary.txt
@@ -139,24 +141,38 @@ def indices(s: xr.Dataset) -> pd.DataFrame:
     })
 
 
-def kenya_rain(cfg) -> pd.DataFrame:
-    """Kenya mean daily rainfall anomaly (mm/day) from ERA5 for each season, one column per
-    season key, only years with every day of the season (via 14_mjo_composites)."""
+RAIN_PRODUCTS = {   # name: (folder key, pattern, variable); CHIRPS is observed, ERA5 is not independent
+    "CHIRPS v3": ("raw/chirps", "chirps3_final_*_ea.nc", None),
+    "ERA5": ("processed/rainfall", "era5_tp_daily_*.nc", "tp_utc"),
+}
+
+
+def kenya_rain(cfg, product="ERA5") -> pd.DataFrame:
+    """Kenya mean daily rainfall anomaly (mm/day) for each season, one column per season key,
+    only years with every day of the season (via 14_mjo_composites). For CHIRPS the 2026
+    preliminary days fill what the final product does not have yet."""
     spec = importlib.util.spec_from_file_location(
         "mc", config.REPO / "scripts" / "14_mjo_composites.py")
     mc = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(mc)
     land = xr.open_dataset(config.path(cfg, "processed", "climatology", "chirps_monthly_stats.nc"))[
         "mean"].sel(month=10, drop=True).notnull()
-    files = mc.year_files(config.path(cfg, "processed", "rainfall"), "era5_tp_daily_*.nc")
-    df = mc.regional_series(files, "tp_utc", cfg["domain"], land)["kenya"].dropna()
+    key, pattern, var = RAIN_PRODUCTS[product]
+    folder = config.path(cfg, *key.split("/"))
+    df = mc.regional_series(mc.year_files(folder, pattern), var, cfg["domain"], land)["kenya"]
+    if product == "CHIRPS v3":
+        pre = sorted(folder.glob("chirps3_prelim_*_2026_ea.nc"))
+        if pre:
+            p = mc.regional_series({2026: pre[-1]}, None, cfg["domain"], land)["kenya"]
+            df = pd.concat([df, p[~p.index.isin(df.index)]]).sort_index()
+    df = df.dropna()
     cols = {}
-    for key, months in SEASONS.items():
+    for k, months in SEASONS.items():
         sub = df[df.index.month.isin(months)]
         need = sum(pd.Timestamp(2001, m, 1).days_in_month for m in months)
         full = sub.groupby(sub.index.year).count() >= need
         y = sub.groupby(sub.index.year).mean()[full]
-        cols[str(key)] = y - y.loc[BASE[0]:BASE[1]].mean()
+        cols[str(k)] = y - y.loc[BASE[0]:BASE[1]].mean()
     return pd.DataFrame(cols)
 
 
@@ -289,7 +305,7 @@ def fig_scatter(tab, outfile):
                         xytext=(3, -10), textcoords="offset points")
         r = x[ok].corr(y[ok])
         ax.set_xlabel(lab, fontsize=7)
-        ax.set_ylabel(f"Kenya rainfall anomaly, {MONTHS[MAIN]}, ERA5 (mm/day)", fontsize=7)
+        ax.set_ylabel(f"Kenya rainfall anomaly, {MONTHS[MAIN]}, CHIRPS v3 (mm/day)", fontsize=7)
         ax.set_title(f"r = {r:.2f}, {ok.sum()} years", fontsize=8)
         ax.axhline(0, color="0.4", lw=0.5)
         ax.tick_params(labelsize=7)
@@ -312,7 +328,8 @@ def main() -> None:
     ds = xr.open_dataset(inp).load() if inp.exists() and not args.rebuild_inputs else build_inputs(cfg, inp)
 
     s_by = {k: season(ds, k) for k in MONTHS}
-    rain = kenya_rain(cfg)
+    rains = {p: kenya_rain(cfg, p) for p in RAIN_PRODUCTS}
+    rain = rains["CHIRPS v3"]
     nino = None
     idxf = out / "indices_era5.csv"
     if idxf.exists():
@@ -329,7 +346,9 @@ def main() -> None:
         t.index.name = "year"
         t = t.reset_index()
         t["month"] = str(k)
-        t["kenya_rain_anom"] = t["year"].map(rain[str(k)]) if str(k) in rain else np.nan
+        for p, r in rains.items():
+            col = "kenya_rain_anom" if p == "CHIRPS v3" else "kenya_rain_anom_era5"
+            t[col] = t["year"].map(r[str(k)]) if str(k) in r else np.nan
         rows.append(t)
     tab = pd.concat(rows, ignore_index=True)
     tab.to_csv(out / "walker_indices.csv", index=False, float_format="%.5g")
@@ -353,10 +372,11 @@ def main() -> None:
             lines.append(f"  {c:12s} 2026 {v[2026]:8.2f} {u:8s} clim {b.mean():8.2f}  sd {b.std():6.2f}  "
                          f"z {z:+5.2f}  rank {rank:2d} of {v.notna().sum()} (1 = highest)  wet years {wet:8.2f}")
     for key in ("OND", MAIN):
+      for p, col in (("CHIRPS v3, observed", "kenya_rain_anom"), ("ERA5, same model", "kenya_rain_anom_era5")):
         t = tab[tab["month"] == str(key)].set_index("year")
-        lines.append(f"\nCorrelation with Kenya rainfall (ERA5), {MONTHS[key]}, 2026 excluded:")
+        lines.append(f"\nCorrelation with Kenya rainfall ({p}), {MONTHS[key]}, 2026 excluded:")
         for c in units:
-            x, y = t[c].drop(2026, errors="ignore"), t["kenya_rain_anom"].drop(2026, errors="ignore")
+            x, y = t[c].drop(2026, errors="ignore"), t[col].drop(2026, errors="ignore")
             ok = x.notna() & y.notna()
             r = x[ok].corr(y[ok])
             msg = f"  {c:12s} r = {r:+.2f} ({ok.sum()} years)"
