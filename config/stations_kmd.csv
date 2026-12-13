@@ -1,39 +1,39 @@
 station_code,station_name,kenya_verif_id,lat,lon,elevation_m,kmd_form_region,zone,subzone,wmo_id,gts
 LODWAR,Lodwar Met,Lodwar,3.1167,35.6167,505.0,North West / North East,North Western,North Western,63612,yes
-MARSABIT,Marsabit Met,Marsabit Met Station,2.3167,37.9833,1364.94,North West / North East,North Eastern,North Eastern,,not_seen
-MOYALE,Moyale Met,Moyale,3.5333,39.05,1112.70,North West / North East,North Eastern,North Eastern,,not_seen
+MARSABIT,Marsabit Met,Marsabit Met Station,2.3167,37.9833,1364.94,North West / North East,North Eastern,North Eastern,63641,partial
+MOYALE,Moyale Met,Moyale,3.5333,39.05,1112.70,North West / North East,North Eastern,North Eastern,63619,partial
 GARISSA,Garissa Met,Garissa,-0.4833,39.6333,128.0,North West / North East,North Eastern,North Eastern,63723,yes
 WAJIR,Wajir Met,Wajir Airport (New),1.8,40.1,253.0,North West / North East,North Eastern,North Eastern,63671,yes
-MANDERA,Mandera Met,Mandera,3.93,41.8667,330.0,North West / North East,North Eastern,North Eastern,,not_seen
+MANDERA,Mandera Met,Mandera,3.93,41.8667,330.0,North West / North East,North Eastern,North Eastern,63624,partial
 KITALE,Kitale Met,Kitale (New),1.0,34.9833,1840.0,Western,"Highlands West, Lake Victoria Basin and Rift Valley",Highlands West,63661,yes
-KAKAMEGA,Kakamega Met,Kakamega,0.2667,34.75,1582.0,Western,"Highlands West, Lake Victoria Basin and Rift Valley",Lake Victoria Basin,63687,yes
-ELDORET_MET,Eldoret Met,Eldoret Met Station,0.5333,35.2833,2120.0,Western,"Highlands West, Lake Victoria Basin and Rift Valley",Highlands West,,not_seen
+KAKAMEGA,Kakamega Met,Kakamega,0.2667,34.75,1582.0,Western,"Highlands West, Lake Victoria Basin and Rift Valley",Lake Victoria Basin,63681/63687,partial
+ELDORET_MET,Eldoret Met,Eldoret Met Station,0.5333,35.2833,2120.0,Western,"Highlands West, Lake Victoria Basin and Rift Valley",Highlands West,,no
 ELDORET_AP,Eldoret Airport,Eldoret Intl Airport,0.4,35.2333,2079.0,Western,"Highlands West, Lake Victoria Basin and Rift Valley",Highlands West,63688,yes
-KERICHO,Kericho Met,Kericho,-0.3667,35.2667,1976.0,Western,"Highlands West, Lake Victoria Basin and Rift Valley",Highlands West,,not_seen
-KISII,Kisii Met,Kisii,-0.6833,34.7833,1771.0,Western,"Highlands West, Lake Victoria Basin and Rift Valley",Lake Victoria Basin,,not_seen
+KERICHO,Kericho Met,Kericho,-0.3667,35.2667,1976.0,Western,"Highlands West, Lake Victoria Basin and Rift Valley",Highlands West,63710,partial
+KISII,Kisii Met,Kisii,-0.6833,34.7833,1771.0,Western,"Highlands West, Lake Victoria Basin and Rift Valley",Lake Victoria Basin,63709,partial
 KISUMU,Kisumu Met,Kisumu,-0.1,34.75,1149.0,Lake Basin / Rift Valley,"Highlands West, Lake Victoria Basin and Rift Valley",Lake Victoria Basin,63708,yes
-NYAHURURU,Nyahururu,Nyahururu,-0.0333,36.35,2377.0,Lake Basin / Rift Valley,Highlands East (incl. Nairobi),Central highlands,,not_seen
+NYAHURURU,Nyahururu,Nyahururu,-0.0333,36.35,2377.0,Lake Basin / Rift Valley,Highlands East (incl. Nairobi),Central highlands,,no
 NAKURU,Nakuru Met,Nakuru (New),-0.2667,36.1,1901.0,Lake Basin / Rift Valley,"Highlands West, Lake Victoria Basin and Rift Valley",Rift Valley,63714,yes
-NAROK,Narok Met,Narok,-1.1,35.8667,1889.56,Lake Basin / Rift Valley,"Highlands West, Lake Victoria Basin and Rift Valley",Rift Valley,,not_seen
+NAROK,Narok Met,Narok,-1.1,35.8667,1889.56,Lake Basin / Rift Valley,"Highlands West, Lake Victoria Basin and Rift Valley",Rift Valley,63737,partial
 NYERI,Nyeri Met,Nyeri,-0.4333,36.9667,1798.0,Highlands East of Rift Valley,Highlands East (incl. Nairobi),Central highlands,63717,yes
 EMBU,Embu Met,Embu,-0.5,37.45,1494.0,Highlands East of Rift Valley,Highlands East (incl. Nairobi),Central highlands,63720,yes
 MERU,Meru Met,Meru,0.0833,37.65,1617.77,Highlands East of Rift Valley,Highlands East (incl. Nairobi),Central highlands,63695,yes
-LAIKIPIA,Laikipia Air Base,Laikipia,0.05,37.0333,1890.0,Highlands East of Rift Valley,Highlands East (incl. Nairobi),Central highlands,,not_seen
-MOI_AB,Moi Air Base,Eastleigh Moi Airbase - Nairobi,-1.2667,36.8667,1637.0,Nairobi Area,Highlands East (incl. Nairobi),Nairobi,,not_seen
-DAGORETTI,Dagoretti Corner,Dagoretti Corner,-1.3,36.75,1798.0,Nairobi Area,Highlands East (incl. Nairobi),Nairobi,,not_seen
-WILSON,Wilson Airport,Wilson Airport,-1.3167,36.8167,1676.0,Nairobi Area,Highlands East (incl. Nairobi),Nairobi,,not_seen
+LAIKIPIA,Laikipia Air Base,Laikipia,0.05,37.0333,1890.0,Highlands East of Rift Valley,Highlands East (incl. Nairobi),Central highlands,,no
+MOI_AB,Moi Air Base,Eastleigh Moi Airbase - Nairobi,-1.2667,36.8667,1637.0,Nairobi Area,Highlands East (incl. Nairobi),Nairobi,,no
+DAGORETTI,Dagoretti Corner,Dagoretti Corner,-1.3,36.75,1798.0,Nairobi Area,Highlands East (incl. Nairobi),Nairobi,63741,partial
+WILSON,Wilson Airport,Wilson Airport,-1.3167,36.8167,1676.0,Nairobi Area,Highlands East (incl. Nairobi),Nairobi,63742,partial
 JKIA,JKIA,JKIA,-1.3167,36.9167,1624.0,Nairobi Area,Highlands East (incl. Nairobi),Nairobi,63740,yes
-THIKA,Thika Met,Thika Agromet Station,-1.0167,37.1,1463.0,Nairobi Area,Highlands East (incl. Nairobi),Central highlands,,not_seen
-MACHAKOS,Machakos Met,Machakos Agromet Station,-1.5833,37.2333,1600.0,South Eastern,South Eastern Lowlands,South Eastern Lowlands,,not_seen
-MAKINDU,Makindu Met,Makindu,-2.2833,37.8333,1000.0,South Eastern,South Eastern Lowlands,South Eastern Lowlands,,not_seen
+THIKA,Thika Met,Thika Agromet Station,-1.0167,37.1,1463.0,Nairobi Area,Highlands East (incl. Nairobi),Central highlands,,no
+MACHAKOS,Machakos Met,Machakos Agromet Station,-1.5833,37.2333,1600.0,South Eastern,South Eastern Lowlands,South Eastern Lowlands,,no
+MAKINDU,Makindu Met,Makindu,-2.2833,37.8333,1000.0,South Eastern,South Eastern Lowlands,South Eastern Lowlands,63766,partial
 VOI,Voi Met,Voi,-3.4,38.5667,558.0,South Eastern,South Eastern Lowlands,South Eastern Lowlands,63793,yes
 LAMU,Lamu Met,Lamu,-2.3875,40.6959,6.0,Coast,Coast,Coast,63772,likely
-MALINDI,Malindi Met,Malindi,-3.2303,40.1003,20.0,Coast,Coast,Coast,,not_seen
-MSABAHA,Msabaha Met,Msabaha Agromet Station,-3.2666,40.05,91.0,Coast,Coast,Coast,,not_seen
-MTWAPA,Mtwapa Met,Mtwapa Agromet,-3.9368,39.7426,21.0,Coast,Coast,Coast,,not_seen
+MALINDI,Malindi Met,Malindi,-3.2303,40.1003,20.0,Coast,Coast,Coast,63799,partial
+MSABAHA,Msabaha Met,Msabaha Agromet Station,-3.2666,40.05,91.0,Coast,Coast,Coast,,no
+MTWAPA,Mtwapa Met,Mtwapa Agromet,-3.9368,39.7426,21.0,Coast,Coast,Coast,,no
 MOMBASA_AP,Mombasa Airport,Moi Intl Airport - Msa,-4.032,39.6031,5.0,Coast,Coast,Coast,63820,yes
-KABETE,Kabete,Kabete Agromet Station,-1.25,36.7333,1941.0,Additional stations,Highlands East (incl. Nairobi),Nairobi,,not_seen
-NGONG,Ngong,Ngong Met Station,-1.3406,36.7333,1967.0,Additional stations,Highlands East (incl. Nairobi),Nairobi,,not_seen
-SUBA,Suba,Suba Met. Station,-0.3,34.2196,1018.0,Additional stations,"Highlands West, Lake Victoria Basin and Rift Valley",Lake Victoria Basin,,not_seen
-KITUI,Kitui,Kitui,-1.3667,38.0167,1177.0,Additional stations,South Eastern Lowlands,South Eastern Lowlands,,not_seen
-KANGEMA,Kangema,Kangema Ranet,-0.7,36.94,,Additional stations,Highlands East (incl. Nairobi),Central highlands,,not_seen
+KABETE,Kabete,Kabete Agromet Station,-1.25,36.7333,1941.0,Additional stations,Highlands East (incl. Nairobi),Nairobi,,no
+NGONG,Ngong,Ngong Met Station,-1.3406,36.7333,1967.0,Additional stations,Highlands East (incl. Nairobi),Nairobi,,no
+SUBA,Suba,Suba Met. Station,-0.3,34.2196,1018.0,Additional stations,"Highlands West, Lake Victoria Basin and Rift Valley",Lake Victoria Basin,,no
+KITUI,Kitui,Kitui,-1.3667,38.0167,1177.0,Additional stations,South Eastern Lowlands,South Eastern Lowlands,,no
+KANGEMA,Kangema,Kangema Ranet,-0.7,36.94,,Additional stations,Highlands East (incl. Nairobi),Central highlands,,no

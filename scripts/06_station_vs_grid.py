@@ -24,9 +24,10 @@ Output in $EA_DATA/processed/verification/:
   station_vs_grid_daily.csv, station_vs_grid_monthly.csv,
   station_vs_grid_summary.csv, station_vs_grid_lags.csv
 
-GTS split: stations whose SYNOP reports reach ECMWF over the GTS (config/stations_kmd.csv,
-column gts: yes or likely; from the VINO probe of 2018 and 2025) can be inside gauge-based
-products (CHIRPS; IMERG Final through GPCC). The summary is given for all stations, the
+GTS split: stations whose SYNOP reports reached ECMWF over the GTS in 2016 to 2025
+(config/stations_kmd.csv, column gts: yes = all 10 years, partial = some years, likely =
+position to confirm; from the VINO wind records, matched within 4 km) can be inside
+gauge-based products (CHIRPS; IMERG Final through GPCC). The summary is given for all stations, the
 GTS stations and the others; a product that scores much better on the GTS stations owes
 part of its agreement to those reports, and the non-GTS score is the fair one.
 
@@ -136,7 +137,7 @@ def main() -> None:
     mon.to_csv(outdir / "station_vs_grid_monthly.csv", index=False, float_format="%.1f")
 
     gts = dict(zip(st["station_code"], st["gts"])) if "gts" in st else {}
-    on_gts = {c for c, g in gts.items() if g in ("yes", "likely")}
+    on_gts = {c for c, g in gts.items() if g in ("yes", "likely", "partial")}
     subsets = {"all": None, "gts": on_gts, "non_gts": set(gts) - on_gts} if gts else {"all": None}
     summ = []
     for sub, codes in subsets.items():
