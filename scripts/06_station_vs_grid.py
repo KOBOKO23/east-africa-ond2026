@@ -24,6 +24,12 @@ Output in $EA_DATA/processed/verification/:
   station_vs_grid_daily.csv, station_vs_grid_monthly.csv,
   station_vs_grid_summary.csv, station_vs_grid_lags.csv
 
+GTS split: stations whose SYNOP reports reach ECMWF over the GTS (config/stations_kmd.csv,
+column gts: yes or likely; from the VINO probe of 2018 and 2025) can be inside gauge-based
+products (CHIRPS; IMERG Final through GPCC). The summary is given for all stations, the
+GTS stations and the others; a product that scores much better on the GTS stations owes
+part of its agreement to those reports, and the non-GTS score is the fair one.
+
 Run:  source env.sh && python3 scripts/06_station_vs_grid.py
 """
 
@@ -129,23 +135,31 @@ def main() -> None:
     mon = pd.DataFrame(rows)
     mon.to_csv(outdir / "station_vs_grid_monthly.csv", index=False, float_format="%.1f")
 
+    gts = dict(zip(st["station_code"], st["gts"])) if "gts" in st else {}
+    on_gts = {c for c, g in gts.items() if g in ("yes", "likely")}
+    subsets = {"all": None, "gts": on_gts, "non_gts": set(gts) - on_gts} if gts else {"all": None}
     summ = []
-    for p in used:
-        d = daily.dropna(subset=["kmd", p])
-        m = mon.dropna(subset=[f"{p}_mm"])
-        if d.empty:
-            continue
-        summ.append({
-            "product": p,
-            "role": PRODUCTS[p][2],
-            "daily_pairs": len(d),
-            "daily_corr": d["kmd"].corr(d[p]),
-            "daily_bias_mm": (d[p] - d["kmd"]).mean(),
-            "rain_day_hit_rate": ((d[p] >= 1) & (d["kmd"] >= 1)).sum() / max((d["kmd"] >= 1).sum(), 1),
-            "monthly_pairs": len(m),
-            "monthly_corr": m[f"kmd_mm_on_{p}_days"].corr(m[f"{p}_mm"]) if len(m) > 2 else np.nan,
-            "monthly_bias_pct": 100 * (m[f"{p}_mm"].sum() / m[f"kmd_mm_on_{p}_days"].sum() - 1) if len(m) else np.nan,
-        })
+    for sub, codes in subsets.items():
+        dsub = daily if codes is None else daily[daily["station_code"].isin(codes)]
+        msub = mon if codes is None else mon[mon["station_code"].isin(codes)]
+        for p in used:
+            d = dsub.dropna(subset=["kmd", p])
+            m = msub.dropna(subset=[f"{p}_mm"])
+            if d.empty:
+                continue
+            summ.append({
+                "product": p,
+                "role": PRODUCTS[p][2],
+                "stations": sub,
+                "n_stations": d["station_code"].nunique(),
+                "daily_pairs": len(d),
+                "daily_corr": d["kmd"].corr(d[p]),
+                "daily_bias_mm": (d[p] - d["kmd"]).mean(),
+                "rain_day_hit_rate": ((d[p] >= 1) & (d["kmd"] >= 1)).sum() / max((d["kmd"] >= 1).sum(), 1),
+                "monthly_pairs": len(m),
+                "monthly_corr": m[f"kmd_mm_on_{p}_days"].corr(m[f"{p}_mm"]) if len(m) > 2 else np.nan,
+                "monthly_bias_pct": 100 * (m[f"{p}_mm"].sum() / m[f"kmd_mm_on_{p}_days"].sum() - 1) if len(m) else np.nan,
+            })
     s = pd.DataFrame(summ)
     s.to_csv(outdir / "station_vs_grid_summary.csv", index=False, float_format="%.3f")
     print(s.to_string(index=False))
