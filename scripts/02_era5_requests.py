@@ -6,6 +6,10 @@ Groups:
   tp   : total precipitation (forecast field, hourly steps from 06 and 18 UTC)
   sstm : monthly mean SST over the tropical oceans (30S to 30N, all longitudes, 1 deg),
          every month, for Nino3.4 and the two IOD poles (stream moda)
+  walker : monthly means (stream moda) of u, v, w (omega) and divergence on 12 pressure
+           levels 1000 to 100 hPa, 40S to 40N, all longitudes, 1 deg, every month: the
+           Walker circulation (equatorial height-longitude sections, 200 hPa velocity
+           potential and divergent wind) over the whole Indo-Pacific
   mjo_u  : u at 850 and 200 hPa, 15S to 15N, all longitudes, 2.5 deg, 00/06/12/18 UTC,
            every month, for the MJO index (12_mjo_rmm.py)
   mjo_olr: top net thermal radiation (forecast, steps 1 to 12 by 1 from 06 and 18 UTC), same
@@ -18,6 +22,7 @@ Each run writes its own task list (--tasks-file), so a running job is never dist
   python3 scripts/02_era5_requests.py --groups tp --first-year 1980 --last-year 1990 --tasks-file tasks_tp1980.txt
   python3 scripts/02_era5_requests.py --groups sstm --tasks-file tasks_sstm.txt
   python3 scripts/02_era5_requests.py --groups mjo_u mjo_olr --first-year 1979 --tasks-file tasks_mjo.txt
+  python3 scripts/02_era5_requests.py --groups walker --first-year 1980 --tasks-file tasks_walker.txt
   sbatch --export=ALL,TASKS=tasks_sstm.txt jobs/era5_get.sbatch
 Requests go to $EA_WORK/mars/requests; GRIB lands in $EA_DATA/raw/era5/<group>/.
 
@@ -50,6 +55,7 @@ PARAM_CODES = {
     "u": "131.128", "v": "132.128", "q": "133.128", "w": "135.128", "z": "129.128",
     "tcwv": "137.128", "msl": "151.128", "sst": "34.128", "tp": "228.128",
     "ttr": "179.128",
+    "d": "155.128",
     "p71.162": "71.162", "p72.162": "72.162", "p84.162": "84.162",
 }
 
@@ -109,6 +115,13 @@ def request(group: str, expver: str, dates: str, cfg: dict, target: str) -> str:
         common += ["grid=1.0/1.0", "area=30/-180/-30/180"]
         body = ["type=an", "levtype=sfc", f"param={PARAM_CODES['sst']}"]
         common = [c if not c.startswith("stream=") else "stream=moda" for c in common]
+    elif group == "walker":
+        common = [c for c in common if not c.startswith(("grid=", "area="))]
+        common += ["grid=1.0/1.0", "area=40/0/-40/359"]
+        common = [c if not c.startswith("stream=") else "stream=moda" for c in common]
+        body = ["type=an", "levtype=pl",
+                "levelist=1000/925/850/700/600/500/400/300/250/200/150/100",
+                "param=" + "/".join(PARAM_CODES[p] for p in ("u", "v", "w", "d"))]
     elif group in ("mjo_u", "mjo_olr"):
         common = [c for c in common if not c.startswith(("grid=", "area="))]
         common += ["grid=2.5/2.5", "area=15/0/-15/357.5"]
@@ -144,9 +157,9 @@ def main() -> None:
         outdir = config.path(cfg, "raw", "era5", group)
         outdir.mkdir(parents=True, exist_ok=True)
         for year in range(args.first_year, args.last_year + 1):
-            months = list(range(1, 13)) if group in ("sstm", "mjo_u", "mjo_olr") else e["months"]
+            months = list(range(1, 13)) if group in ("sstm", "walker", "mjo_u", "mjo_olr") else e["months"]
             for expver, m0, m1 in chunks(year, months):
-                if group == "sstm":
+                if group in ("sstm", "walker"):
                     dates = monthly_dates(year, m0, m1)
                 else:
                     dates = date_range(year, m0, m1)

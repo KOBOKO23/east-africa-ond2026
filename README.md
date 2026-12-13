@@ -55,6 +55,7 @@ cd ~/east-africa-ond2026 && git pull && source env.sh
 | `scripts/10_ecmwf_extended_requests.py` | MARS requests for ECMWF extended range forecasts (tp to day 46, Mon and Thu from 1 Sep 2026) and 20 year reforecasts; `--probe` checks MARS first | `raw/ecmwf_fc/ext/*.grib` |
 | `scripts/11_get_indices.py` | MJO RMM (BoM), Nino3.4 ERSSTv5 (CPC), DMI HadISST (PSL), raw text with download date | `raw/indices/*.txt` |
 | `scripts/12_mjo_rmm.py` | MJO index (RMM, Wheeler and Hendon 2004) from ERA5 OLR, u850, u200 over 15S to 15N; EOF pair aligned to and checked against BoM RMM | `processed/drivers/rmm_era5*.{csv,txt}` |
+| `scripts/13_climate_indices.py` | Nino3.4, IOD west and east poles and DMI from ERA5 monthly SST (1991 to 2020 anomalies), checked against NOAA CPC and PSL | `processed/drivers/indices_era5.csv`, `indices_check.txt` |
 | `scripts/04_era5_daily.py` (or `jobs/era5_daily.sbatch`) | ERA5 GRIB to daily netCDF; rain on UTC days and on the KMD 06 EAT day | `processed/{circulation,moisture,rainfall}/era5_*_daily_*.nc` |
 | `scripts/05_climatology.py` | Monthly and pentad rainfall statistics on the 0.25 deg grid (1991 to 2020, and 2001 to 2020 for all products), smoothed daily climatology of ERA5 fields | `processed/climatology/*.nc` |
 | `scripts/06_station_vs_grid.py` | KMD against TAMSAT, IMERG, ERA5 (validation) and CHIRPS (consistency) at the 38 stations, daily and monthly, with a day offset check | `processed/verification/station_vs_grid_*.csv` |
