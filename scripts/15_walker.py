@@ -10,8 +10,14 @@ Diagnostics, for October, November, December, the October to November mean (ON, 
   equatorial section   omega and zonal wind averaged 5S to 5N, pressure x longitude
   maps                 500 hPa omega and 200 hPa divergence, 30S to 30N
   indices, per year 1980 to 2026:
-    ascent_lon    centroid longitude of 500 hPa ascent (omega < 0) over 5S to 5N,
-                  40E to 160E, weighted by the ascent; larger = ascent further east
+    dipole_lon    longitude where the 500 hPa omega ANOMALY along 5S to 5N turns from
+                  rising (west) to sinking (east): the eastern edge of the anomalous
+                  Indian Ocean ascent; larger = rising branch further east
+    ascent_anom_lon  centre of the anomalous ascent between 20E and 120E
+    ascent_lon    centroid longitude of total 500 hPa ascent (omega < 0) over 5S to 5N,
+                  40E to 160E. Kept for reference only: in strong El Nino years the
+                  Maritime Continent ascent collapses and pulls it west whatever happens
+                  near Africa (2026 and 1997 have almost the same value)
     omega500_ea   500 hPa omega over East Africa and the far western Indian Ocean,
                   5S to 5N, 35E to 50E (Pa/s; positive = subsidence)
     div200_ea     200 hPa divergence over 10S to 10N, 35E to 50E (1/s; positive =
@@ -132,8 +138,45 @@ def box(da, s, n, w, e):
     return _band(x.sel({lon: slice(w, e)}), s, n).mean(lon)
 
 
+def anomaly_lons(w500: xr.DataArray, west=20.0, east=160.0, smooth=10) -> pd.DataFrame:
+    """Two longitudes from the 500 hPa omega ANOMALY along 5S to 5N (anomaly from the base
+    years, smoothed over `smooth` degrees of longitude):
+      dipole_lon      first longitude east of the western rising anomaly where the
+                      anomaly turns from rising (negative) to sinking (positive), searched
+                      from 40E eastward; the boundary between the Indian Ocean rising
+                      branch and the sinking branch to its east
+      ascent_anom_lon centre of the rising anomaly between 20E and 120E, weighted by it
+    """
+    w, lon = lon360(_band(w500, -5, 5))
+    w = w.sel({lon: slice(west, east)})
+    a = w - w.sel(year=slice(*BASE)).mean("year")
+    a = a.rolling({lon: smooth}, center=True, min_periods=1).mean()
+    out = {"dipole_lon": [], "ascent_anom_lon": []}
+    x = a[lon].values
+    for y in a["year"].values:
+        v = a.sel(year=y).values
+        # boundary: first sign change from negative to positive east of 40E, after a
+        # rising stretch of at least 10 degrees
+        b = np.nan
+        start = np.searchsorted(x, 40.0)
+        run = 0
+        for i in range(start, len(x) - 1):
+            run = run + 1 if v[i] < 0 else 0
+            if run >= 10 and v[i] < 0 <= v[i + 1]:
+                b = x[i] + (x[i + 1] - x[i]) * (-v[i]) / (v[i + 1] - v[i])
+                break
+        out["dipole_lon"].append(b)
+        sel = (x >= 20) & (x <= 120)
+        up = np.clip(-v[sel], 0, None)
+        out["ascent_anom_lon"].append(float((up * x[sel]).sum() / up.sum()) if up.sum() > 0 else np.nan)
+    return pd.DataFrame(out, index=a["year"].values)
+
+
 def indices(s: xr.Dataset) -> pd.DataFrame:
+    an = anomaly_lons(s["w500"])
     return pd.DataFrame({
+        "dipole_lon": an["dipole_lon"],
+        "ascent_anom_lon": an["ascent_anom_lon"],
         "ascent_lon": ascent_centroid(s["w500"]).to_series(),
         "omega500_ea": box(s["w500"], -5, 5, *EA_LON).to_series(),
         "div200_ea": box(s["d200"], -10, 10, *EA_LON).to_series(),
@@ -284,7 +327,7 @@ def fig_maps(s_by, outfile):
 
 def fig_scatter(tab, outfile):
     t = tab[tab["month"] == MAIN].set_index("year")
-    cols = [("ascent_lon", "Centroid longitude of 500 hPa ascent, 5S to 5N (degrees east)"),
+    cols = [("dipole_lon", "Longitude where the 500 hPa omega anomaly turns from rising to sinking, 5S to 5N (degrees east)"),
             ("omega500_ea", "500 hPa omega over 5S to 5N, 35E to 50E (hPa/day)")]
     fig, axes = plt.subplots(1, 2, figsize=(10, 4.2))
     for ax, (c, lab) in zip(axes, cols):
@@ -301,8 +344,8 @@ def fig_scatter(tab, outfile):
             ax.axvline(x[2026], color="#2166ac", lw=0.8, ls="--")
             if pd.notna(y26):
                 ax.scatter(x[2026], y26, s=40, color="#2166ac", zorder=4)
-            ax.annotate("2026", (x[2026], ax.get_ylim()[1]), fontsize=7, color="#2166ac",
-                        xytext=(3, -10), textcoords="offset points")
+            ax.annotate("2026", (x[2026], y26 if pd.notna(y26) else 0), fontsize=7, color="#2166ac",
+                        fontweight="bold", xytext=(6, -12), textcoords="offset points")
         r = x[ok].corr(y[ok])
         ax.set_xlabel(lab, fontsize=7)
         ax.set_ylabel(f"Kenya rainfall anomaly, {MONTHS[MAIN]}, CHIRPS v3 (mm/day)", fontsize=7)
@@ -355,7 +398,8 @@ def main() -> None:
 
     lines = [f"Walker circulation indices, ERA5, anomalies and z scores from {BASE[0]} to {BASE[1]}",
              f"wet El Nino + positive IOD years: {WET_YEARS}", ""]
-    units = {"ascent_lon": ("deg E", 1), "omega500_ea": ("hPa/day", PA_S_TO_HPA_DAY),
+    units = {"dipole_lon": ("deg E", 1), "ascent_anom_lon": ("deg E", 1),
+             "ascent_lon": ("deg E", 1), "omega500_ea": ("hPa/day", PA_S_TO_HPA_DAY),
              "div200_ea": ("1e-6/s", 1e6), "u850_io": ("m/s", 1)}
     for k in MONTHS:
         t = tab[tab["month"] == str(k)].set_index("year")
