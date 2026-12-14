@@ -57,7 +57,8 @@ def synthetic_monthly(seed=0):
         conv[list(years).index(y)] += 2.0
     ds = xr.Dataset({"qu": (("year", "month", "lat", "lon"), base_u),
                      "qv": (("year", "month", "lat", "lon"), rng.normal(0, 5, shape)),
-                     "conv": (("year", "month", "lat", "lon"), conv)},
+                     "conv": (("year", "month", "lat", "lon"), conv),
+                     "tcwv": (("year", "month", "lat", "lon"), 40 + rng.normal(0, 1, shape))},
                     coords={"year": years, "month": [10, 11], "lat": LAT, "lon": LON})
     rain = pd.DataFrame([{"year": y, "month": m, "rain_era5": 3 + float(conv[i, j].mean()) / 2}
                          for i, y in enumerate(years) for j, m in enumerate([10, 11])])
@@ -70,7 +71,7 @@ def test_budget_summary_and_figure(tmp_path):
     nov26 = df[(df.year == 2026) & (df.month == 11)].iloc[0]
     assert nov26["conv_anom"] < -2.5 and nov26["in_east_anom"] < 0
     text = mf.write_summary(df, tmp_path / "s.txt")
-    assert "2026 convergence rank: 1 of 36" in text
+    assert "2026 convergence rank: 1 of 36" in text and "tcwv" in text
     cfg = {"domain": {"south": -15.0, "north": 20.0, "west": 22.0, "east": 52.0}}
     mf.HAVE_CARTOPY = False
     mf.figure(mf.anomaly_maps(ds), df, cfg, tmp_path / "m.png")

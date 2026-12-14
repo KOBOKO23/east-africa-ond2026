@@ -61,7 +61,7 @@ DRY = (1991, 2002, 2009, 2018)
 KENYA = (-4.7, 5.0, 33.9, 41.9)           # south, north, west, east
 R_EARTH = 6.371e6
 PARAMS = {"qu": ("viwve", "p71.162", 162071), "qv": ("viwvn", "p72.162", 162072),
-          "vimd": ("vimd", "p84.162", 162084)}
+          "vimd": ("vimd", "p84.162", 162084), "tcwv": ("tcwv", "tcwv", 137)}
 SIDES = ("east", "west", "south", "north")
 C26, CWET, CDRY = "#b2182b", "#2166ac", "#bf812d"
 
@@ -91,7 +91,7 @@ def monthly(files: dict[int, object], months=tuple(MONTHS)) -> xr.Dataset:
             lat, lon = _lat_lon(ds)
             ds = ds.rename({lat: "lat", lon: "lon"}).sortby("lat")
             d = xr.Dataset({"qu": pick(ds, "qu"), "qv": pick(ds, "qv"),
-                            "conv": -pick(ds, "vimd") * 86400.0})
+                            "conv": -pick(ds, "vimd") * 86400.0, "tcwv": pick(ds, "tcwv")})
             t = pd.DatetimeIndex(d["time"].values)
             for m in months:
                 sel = t.month == m
@@ -158,6 +158,9 @@ def budget_table(mon: xr.Dataset, rain: pd.DataFrame | None) -> pd.DataFrame:
     inflow = boundary_inflow(mon["qu"], mon["qv"])
     conv = box_mean(mon["conv"])
     df = conv.to_dataframe(name="conv").reset_index()[["year", "month", "conv"]]
+    if "tcwv" in mon:                      # column water vapour (kg/m2): is moisture available?
+        df = df.merge(box_mean(mon["tcwv"]).to_dataframe(name="tcwv").reset_index()[["year", "month", "tcwv"]],
+                      on=["year", "month"])
     for k, da in inflow.items():
         df = df.merge(da.to_dataframe(name=f"in_{k}").reset_index()[["year", "month", f"in_{k}"]],
                       on=["year", "month"])
@@ -185,9 +188,9 @@ def anomaly_maps(mon: xr.Dataset) -> dict:
 def write_summary(df: pd.DataFrame, path) -> str:
     lines = ["Kenya box (4.7S to 5.0N, 33.9E to 41.9E), ERA5, anomalies from 1991 to 2020 (mm/day)",
              "conv: moisture flux convergence (-vimd); in_*: moisture entering across each side;",
-             "in_net: sum of the four sides; rain_era5: ERA5 rainfall.", ""]
+             "in_net: sum of the four sides; rain_era5: ERA5 rainfall; tcwv: column water vapour (kg/m2).", ""]
     cols = ["conv_anom", "in_east_anom", "in_west_anom", "in_south_anom", "in_north_anom",
-            "in_net_anom"] + (["rain_era5_anom"] if "rain_era5_anom" in df else [])
+            "in_net_anom"] + [c for c in ("rain_era5_anom", "tcwv_anom") if c in df]
     for m, name in MONTHS.items():
         g = df[df.month == m].set_index("year")
         lines.append(name)
@@ -225,6 +228,10 @@ def map_axes(fig, spec, cfg):
         ax.add_feature(cfeature.COASTLINE, linewidth=0.5, zorder=3)
         ax.add_feature(cfeature.BORDERS, linewidth=0.3, zorder=3)
         ax.add_feature(cfeature.LAKES, facecolor="none", edgecolor="k", linewidth=0.3, zorder=3)
+        ax.set_xticks([25, 35, 45], crs=ccrs.PlateCarree())
+        ax.set_yticks([-10, 0, 10], crs=ccrs.PlateCarree())
+        ax.set_xticklabels(["25°E", "35°E", "45°E"], fontsize=7)
+        ax.set_yticklabels(["10°S", "0°", "10°N"], fontsize=7)
         return ax, {"transform": ccrs.PlateCarree()}
     ax = fig.add_subplot(spec)
     ax.set_xlim(d["west"], d["east"])
@@ -283,7 +290,7 @@ def figure(maps: dict, df: pd.DataFrame, cfg, outfile) -> None:
         ax.text(0.02, 0.98, f"({chr(97 + k)})", transform=ax.transAxes, fontsize=9, fontweight="bold", va="top")
         k += 1
         if r == 0:
-            ax.legend(fontsize=7, frameon=False, loc="lower left")
+            ax.legend(fontsize=7, frameon=False, loc="upper right")
     if im is not None:
         cax = fig.add_axes([0.14, 0.05, 0.4, 0.015])
         cb = fig.colorbar(im, cax=cax, orientation="horizontal")
