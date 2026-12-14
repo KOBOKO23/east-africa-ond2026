@@ -78,6 +78,7 @@ REGIONS = {                               # as in 14_mjo_composites.py
     "lake_basin": (-1.2, 1.2, 34.0, 35.6, "Lake Victoria basin"),
     "coast": (-4.7, -1.5, 38.8, 41.5, "Coast"),
 }
+LAST_STEP = 1104                          # hours, day 46
 MAX_L = 39                                # last target week start, days after the run
 NWEEK = 6
 FIG_LEADS = (1, 2, 3, 4)
@@ -216,6 +217,12 @@ def start_cache(fc_file, hc_file, s: dt.date, land, outfile) -> xr.Dataset:
     hc = read_ext(hc_file)
     if "time" not in hc.dims:
         raise ValueError(f"{hc_file}: no reforecast dates found")
+    # a file still being written by MARS reads without error but is short: never cache it
+    nstep = LAST_STEP // 24 + 1
+    if fc.sizes["number"] < 101 or fc.sizes["step"] < nstep:
+        raise ValueError(f"forecast incomplete ({fc.sizes['number']} members, {fc.sizes['step']} steps)")
+    if hc.sizes["time"] < 20 or hc.sizes["number"] < 11 or hc.sizes["step"] < nstep:
+        raise ValueError(f"reforecast incomplete ({hc.sizes['time']} years, {hc.sizes['number']} members)")
     w = region_weights(fc["lat"], fc["lon"], land.interp(lat=fc["lat"], lon=fc["lon"]) > 0.5)
     weeks = target_weeks(s)
     rec = {k: [] for k in ("fc_reg", "hc_reg", "fc_map", "hc_map")}
