@@ -120,7 +120,7 @@ def fig01(cfg, out):
             dry = xr.concat([fields[n][m][3] for n in val_names if m in fields[n]], "p").any("p") & a.isnull()
             ax.pcolormesh(dry[lon], dry[lat], dry.where(dry), cmap=grey, shading="auto", **tr)
             ax.pcolormesh(a[lon], a[lat], a, cmap=acm, norm=anorm, shading="auto", **tr)
-        ax.set_title(f"Agreement, {nprod} validation products, {MONTH[m][:3]} 2026")
+        ax.set_title(f"Agreement ({nprod} products), {MONTH[m]} 2026")
         m07.decorate(ax, tr, st)
         if j:
             ax.set_yticklabels([])
@@ -190,7 +190,7 @@ def fig02(cfg, out):
         if pd.notna(j.loc[2026, "rain"]):
             ax.scatter(j.loc[2026, "dmi"], j.loc[2026, "rain"], s=40, color=C26, zorder=4, label="2026")
             ax.annotate("2026", (j.loc[2026, "dmi"], j.loc[2026, "rain"]), fontsize=7, color=C26,
-                        fontweight="bold", xytext=(4, -10), textcoords="offset points")
+                        fontweight="bold", xytext=(-26, 6), textcoords="offset points")
     ax.axhline(0, color="0.4", lw=0.5)
     ax.set_xlabel("November Dipole Mode Index (K)")
     ax.set_ylabel("Kenya November rainfall anomaly, CHIRPS (mm/day)")
@@ -268,7 +268,7 @@ def fig03(cfg, out):
         if 2026 in t.index and pd.notna(y.get(2026)):
             ax.scatter(x[2026], y[2026], s=36, color=C26, zorder=4, label="2026")
             ax.annotate("2026", (x[2026], y[2026]), fontsize=7, color=C26, fontweight="bold",
-                        xytext=(4, -10), textcoords="offset points")
+                        xytext=(-12, 8), textcoords="offset points")
         ok = x.notna() & y.notna() & (x.index != 2026)
         r = x[ok].corr(y[ok])
         ax.axhline(0, color="0.4", lw=0.5)
@@ -325,7 +325,7 @@ def fig04(cfg, out):
     ax.set_ylabel("RMM2")
     ax.set_title("MJO phase diagram (RMM from ERA5)")
     ax.legend(loc="upper center", bbox_to_anchor=(0.5, -0.14), ncol=2, frameon=False, fontsize=6.5)
-    letter(ax, 0, x=-0.02, y=1.03)
+    letter(ax, 0, x=-0.14, y=1.03)
     prods = list(dict.fromkeys(comp["product"]))
     marks = ["o", "s", "^", "D"]
     shades = [0.3, 0.55, 0.8, 0.9]
