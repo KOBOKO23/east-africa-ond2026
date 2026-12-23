@@ -42,3 +42,51 @@ def test_era5_points_move_to_common_centres():
     out = regrid.to_p25(da, DOM)
     assert np.allclose(out.latitude.values[0], -0.875)
     assert np.isclose(float(out.isel(latitude=0, longitude=0)), -0.875 + 35.125)
+
+
+def test_conservative_keeps_integrals_and_constants():
+    import numpy as np
+    import xarray as xr
+    from ea_ond2026 import regrid
+
+    lat = np.arange(-10, 10.01, 0.25)
+    lon = np.arange(0, 360, 0.25)
+    rng = np.random.default_rng(0)
+    da = xr.DataArray(rng.random((2, lat.size, lon.size)), dims=("time", "latitude", "longitude"),
+                      coords={"time": [0, 1], "latitude": lat, "longitude": lon})
+    tlat = np.arange(-9.5, 9.51, 0.5)
+    tlon = np.arange(-180, 180, 0.625)
+    out = regrid.conservative(da, tlat, tlon)
+    assert out.dims == ("time", "latitude", "longitude") and np.isfinite(out).all()
+    const = regrid.conservative(xr.ones_like(da) * 3.0, tlat, tlon)
+    assert np.allclose(const, 3.0)
+    lin = xr.DataArray(np.broadcast_to(lon, (lat.size, lon.size)).copy(), dims=("lat", "lon"),
+                       coords={"lat": lat, "lon": lon})
+    r = regrid.conservative(lin, None, np.arange(10, 300, 0.625))
+    assert np.allclose(r.values[0], np.arange(10, 300, 0.625), atol=1e-4)
+
+
+def test_conservative_integral_and_missing():
+    import numpy as np
+    import xarray as xr
+    from ea_ond2026 import regrid
+
+    lat = np.arange(-11.875, 12, 0.25)        # edges on multiples of 0.25: -12 .. 12
+    lon = np.arange(30.125, 50, 0.25)         # edges 30 .. 50
+    rng = np.random.default_rng(1)
+    da = xr.DataArray(rng.random((lat.size, lon.size)), dims=("lat", "lon"), coords={"lat": lat, "lon": lon})
+    tlat = np.arange(-11, 12, 2.0)            # edges -12 .. 12
+    tlon = np.arange(31, 50, 2.0)             # edges 30 .. 50
+    out = regrid.conservative(da, tlat, tlon)
+    a_src = float(da.weighted(np.cos(np.deg2rad(da.lat))).mean())
+    w = np.diff(np.sin(np.deg2rad(regrid.cell_edges(tlat))))[:, None] * np.ones(tlon.size)
+    a_out = float((out.values * w).sum() / w.sum())
+    w_src = np.diff(np.sin(np.deg2rad(regrid.cell_edges(lat))))[:, None] * np.ones(lon.size)
+    a_ref = float((da.values * w_src).sum() / w_src.sum())
+    assert abs(a_out - a_ref) < 1e-6 and abs(a_src - a_ref) < 1e-3
+    # a cell beyond the source domain is missing; a cell mostly missing (land) is missing
+    beyond = regrid.conservative(da, np.array([11.0, 13.0]), np.array([31.0, 33.0]))
+    assert np.isfinite(beyond.values[0, 0]) and np.isnan(beyond.values[1, 0])
+    holes = da.where(~((da.lat > -2) & (da.lat < 2) & (da.lon < 34)))
+    h = regrid.conservative(holes, np.array([-1.0, 1.0, 3.0]), np.array([31.0, 33.0]))
+    assert np.isnan(h.values[0, 0]) and np.isfinite(h.values[2, 0])
