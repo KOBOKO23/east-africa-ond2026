@@ -25,7 +25,7 @@ Definitions
                  smoothed 1991 to 2020 day-of-year mean; OND category from the terciles
                  of the 1991 to 2020 OND means
   MJO days       RMM amplitude >= 1; a phase is "wet" (or "dry") for Kenya when its OND
-                 composite anomaly (CHIRPS, 14_mjo_composites.py) is positive (negative)
+                 intraseasonal composite anomaly (CHIRPS, 14_mjo_composites.py) is positive (negative)
                  with p < 0.1. Balance = wet-phase days minus dry-phase days.
   2026           uses the days on disk; an incomplete season is marked in the outputs
 
@@ -249,8 +249,8 @@ def fig_evolution(rain: dict, anom: pd.DataFrame, walker: pd.DataFrame, rmm: pd.
          lambda y, m: mon["mean"].get((y, m), np.nan) if mon["count"].get((y, m), 0) >= 28 else np.nan),
         ("Longitude of anomalous 500 hPa ascent", "degrees east",
          lambda y, m: _w(w, y, m, "ascent_anom_lon", 1.0)),
-        ("500 hPa omega, 5S to 5N, 35 to 50E", "hPa/day",
-         lambda y, m: _w(w, y, m, "omega500_ea", PA_S_TO_HPA_DAY)),
+        ("500 hPa omega anomaly, 5S to 5N, 35 to 50E", "hPa/day",
+         lambda y, m: _w(w, y, m, "omega500_ea", PA_S_TO_HPA_DAY) - _wclim(w, m, "omega500_ea", PA_S_TO_HPA_DAY)),
     ]
     rng = np.random.default_rng(1)
     for i, (title, unit, get) in enumerate(panels):
@@ -274,6 +274,8 @@ def fig_evolution(rain: dict, anom: pd.DataFrame, walker: pd.DataFrame, rmm: pd.
                         color="0.4")
         if i != 1:
             ax.axhline(0, color="0.5", lw=0.6)
+        if i == 2:
+            ax.text(0.02, 0.97, "positive is sinking", transform=ax.transAxes, fontsize=7, va="top", color="0.4")
         ax.set_xticks(range(len(MONTHS)), list(MONTHS.values()))
         ax.set_xlim(-0.6, len(MONTHS) - 0.4)
         ax.set_ylabel(unit)
@@ -307,6 +309,11 @@ def fig_evolution(rain: dict, anom: pd.DataFrame, walker: pd.DataFrame, rmm: pd.
     ax.set_xticks([1, 32, 62], ["1 Oct", "1 Nov", "1 Dec"])
     letter(ax, 4, x=-0.06)
     save(fig, outfile)
+
+
+def _wclim(w, m, col, f):
+    s = w[(w["month"] == str(m)) & (w["year"] >= BASE[0]) & (w["year"] <= BASE[1])][col]
+    return float(s.mean()) * f
 
 
 def _w(w, y, m, col, f):
@@ -491,6 +498,20 @@ def run(cfg, rain, walker, idx, rmm):
             rank = int(np.sum(np.array(past) < v)) + 1
             parts.append(f"{key} {v:+.2f} ({100 * v / clim:+.0f}%) r{rank}")
         lines.append(f"  {label:22s} " + "; ".join(parts))
+    wv = walker.copy()
+    wv["month"] = wv["month"].astype(str)
+    lines += ["", f"{YEAR} circulation against 1991 to 2020 (median, interquartile range) and the wet analogue mean:"]
+    for col, name, f in (("ascent_anom_lon", "anomalous ascent centre (deg E)", 1.0),
+                         ("omega500_ea", "500 hPa omega, 5S to 5N, 35 to 50E (hPa/day)", PA_S_TO_HPA_DAY)):
+        for m, mname in MONTHS.items():
+            b = np.array([_w(wv, y, m, col, f) for y in range(BASE[0], BASE[1] + 1)])
+            b = b[np.isfinite(b)]
+            v = _w(wv, YEAR, m, col, f)
+            wet = np.nanmean([_w(wv, y, m, col, f) for y in WET])
+            if b.size:
+                q1, med, q3 = np.percentile(b, [25, 50, 75])
+                lines.append(f"  {name}, {mname}: {YEAR} {v:.1f}; median {med:.1f} ({q1:.1f} to {q3:.1f}); "
+                             f"wet years {wet:.1f}")
     phase = rmm[ond(rmm.index) & (rmm["amplitude"] >= 1)]["phase"]
     past_ph = phase[(phase.index.year >= BASE[0]) & (phase.index.year <= BASE[1])]
     lines += ["", "Share of strong MJO days in each phase, OND 1991 to 2020 (check: about 12.5% each):",

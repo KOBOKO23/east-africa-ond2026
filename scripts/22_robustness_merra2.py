@@ -186,6 +186,7 @@ def exact_rank_p(wet, dry) -> float:
 def group_values(t: pd.DataFrame, col: str, f: float) -> dict:
     v = t[col] * f
     return {"2026": v.get(2026, np.nan), "wet": v.reindex(WET).mean(), "dry": v.reindex(DRY).mean(),
+            "clim": v.loc[1991:2020].mean(),
             "wet_max": v.reindex(WET).max(), "wet_min": v.reindex(WET).min(),
             "dry_min": v.reindex(DRY).min(), "dry_max": v.reindex(DRY).max()}
 
@@ -341,15 +342,15 @@ def figure(inputs: dict, wt: dict, walker_mod, outfile) -> None:
         ax.text(0.04, 0.95, f"r = {j.loc[:2025, names[0]].corr(j.loc[:2025, names[1]]):.2f}, 1980 to 2025", transform=ax.transAxes,
                 fontsize=8, va="top")
         ax = fig.add_subplot(gs[1, 2])
-        x = np.arange(3)
+        x = np.arange(4)
         for i, (n, hatch) in enumerate(zip(names, ("", "//"))):
             t = wt[n].query("month == 11").set_index("year")
             g = group_values(t, "omega500_ea", HPA_DAY)
-            ax.bar(x + (i - 0.5) * 0.38, [g["2026"], g["wet"], g["dry"]], width=0.36, color=[C26, CWET, CDRY],
-                   hatch=hatch, edgecolor="k", lw=0.4, label=n)
+            ax.bar(x + (i - 0.5) * 0.38, [g["clim"], g["2026"], g["wet"], g["dry"]], width=0.36,
+                   color=["0.75", C26, CWET, CDRY], hatch=hatch, edgecolor="k", lw=0.4, label=n)
         ax.axhline(0, color="k", lw=0.6)
         ax.set_xticks(x)
-        ax.set_xticklabels(["2026", "Wet years", "Dry years"], fontsize=8)
+        ax.set_xticklabels(["1991 to 2020\nmean", "2026", "Wet years", "Dry years"], fontsize=8)
         ax.tick_params(labelsize=8)
         ax.set_ylabel("hPa/day; positive is sinking", fontsize=8)
         ax.set_title("(f) 500 hPa omega, East Africa, November", fontsize=9, loc="left")
@@ -357,7 +358,7 @@ def figure(inputs: dict, wt: dict, walker_mod, outfile) -> None:
         ax.legend(handles=[Patch(facecolor="white", edgecolor="k", label=names[0]),
                            Patch(facecolor="white", edgecolor="k", hatch="//", label=names[1])], fontsize=7, frameon=False)
     fig.suptitle("Equatorial omega anomaly sections and Indian Ocean Walker circulation indices in ERA5 and MERRA-2 "
-                 "on the MERRA-2 grid, anomalies from 1991 to 2020", fontsize=10)
+                 "on the MERRA-2 grid; sections are anomalies from 1991 to 2020, panel (f) is the full value", fontsize=10)
     fig.subplots_adjust(left=0.06, right=0.97, top=0.92, bottom=0.16)
     outfile.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(outfile, dpi=300)

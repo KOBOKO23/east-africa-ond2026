@@ -4,6 +4,11 @@ For each product (CHIRPS v3, TAMSAT v3.1, ERA5; IMERG when on disk) and each reg
   - daily area mean rainfall, UTC days, on the common 0.25 deg grid, land only
   - anomaly from the smoothed day-of-year climatology of the base years (31 day running
     mean, not wrapped across the gap between seasons)
+  - intraseasonal anomaly: each year's own OND mean anomaly is removed (per region), so
+    that wet or dry seasons as a whole (for example El Nino years, when the MJO favours
+    phases 1 to 3) do not enter the phase composites; the composites then describe the
+    MJO's effect within a season. The composites of the full anomaly (seasonal mean kept)
+    are written too, for comparison.
   - mean anomaly on OND days of each MJO phase with amplitude >= 1, and on weak days,
     over the composite years (all years with data, 2026 excluded)
   - significance: share of 2000 random draws of the same number of OND days (from all
@@ -20,7 +25,9 @@ Regions (land points only; boxes are approximate and documented here):
 Input:  processed/drivers/rmm_era5.csv (12_mjo_rmm.py), daily rainfall files, climatologies
         for the land mask
 Output: processed/drivers/mjo_composites.csv (product, region, phase, n_days, mean anomaly
-        mm/day, anomaly as percent of the climatological mean, p value, 2026 values)
+        mm/day, anomaly as percent of the climatological mean, p value, 2026 values), from
+        the intraseasonal anomaly; mjo_composites_full_anomaly.csv, the same from the full
+        anomaly
         figures/drivers/mjo_rain_composites.png
 
 Run:  source env.sh && python3 scripts/14_mjo_composites.py
@@ -97,6 +104,12 @@ def block_null(values: np.ndarray, n: int, rng, ndraw=NDRAW, block=BLOCK) -> np.
     starts = rng.integers(0, len(values) - block + 1, size=(ndraw, nb))
     idx = (starts[..., None] + np.arange(block)).reshape(ndraw, -1)[:, :n]
     return np.nanmean(values[idx], axis=1)
+
+
+def intraseasonal(anom: pd.DataFrame) -> pd.DataFrame:
+    """OND anomalies with each year's own OND mean removed (per column)."""
+    a = anom[anom.index.month.isin(OND)]
+    return a - a.groupby(a.index.year).transform("mean")
 
 
 def composites(anom: pd.DataFrame, clim: pd.DataFrame, rmm: pd.DataFrame, rng) -> pd.DataFrame:
@@ -188,7 +201,7 @@ def main() -> None:
     # CHIRPS 2026: final where out, preliminary after
     pre = sorted(raw("chirps").glob("chirps3_prelim_*_2026_ea.nc"))
     rng = np.random.default_rng(2026)
-    tables = []
+    tables, full = [], []
     for name, (files, var, base) in products.items():
         if len(files) < 10:
             print(f"{name}: {len(files)} years on disk, skipped")
@@ -198,15 +211,24 @@ def main() -> None:
             p = regional_series({2026: pre[-1]}, None, cfg["domain"], land)
             df = pd.concat([df, p[~p.index.isin(df.index)]]).sort_index()
         anom, clim = anomalies(df, base)
-        t = composites(anom, clim, rmm, rng)
+        t = composites(intraseasonal(anom), clim, rmm, rng)
         t.insert(0, "product", name)
         tables.append(t)
+        tf = composites(anom, clim, rmm, rng)
+        tf.insert(0, "product", name)
+        full.append(tf)
         print(f"{name}: {t['years'].iloc[0]}, done")
     if not tables:
         return
     table = pd.concat(tables, ignore_index=True)
     out = config.path(cfg, "processed", "drivers")
     table.to_csv(out / "mjo_composites.csv", index=False, float_format="%.3f")
+    fullt = pd.concat(full, ignore_index=True)
+    fullt.to_csv(out / "mjo_composites_full_anomaly.csv", index=False, float_format="%.3f")
+    k = lambda t: t[(t["region"] == "kenya")].set_index(["product", "phase"])[["anom_mm_day", "p_value"]]  # noqa: E731
+    cmp = k(table).join(k(fullt), lsuffix="_intraseasonal", rsuffix="_full").round(3)
+    print("Kenya composites, intraseasonal against full anomaly (mm/day, p):")
+    print(cmp.to_string())
     figure(table, config.path(cfg, "figures", "drivers", "mjo_rain_composites.png"))
     show = table[table["region"].isin(["kenya", "highlands"])].copy()
     show["anom_mm_day"] = show["anom_mm_day"].round(2)
@@ -214,7 +236,8 @@ def main() -> None:
     show["anom_pct"] = show["anom_pct"].round(0)
     print(show[["product", "region", "phase", "n_days", "anom_mm_day", "anom_pct", "p_value",
                 "n_days_2026", "anom_2026_mm_day"]].to_string(index=False))
-    print("wrote processed/drivers/mjo_composites.csv and figures/drivers/mjo_rain_composites.png")
+    print("wrote processed/drivers/mjo_composites.csv, mjo_composites_full_anomaly.csv and "
+          "figures/drivers/mjo_rain_composites.png")
 
 
 if __name__ == "__main__":
