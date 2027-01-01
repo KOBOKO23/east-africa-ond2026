@@ -19,10 +19,12 @@ def test_indices_and_url():
     assert merra2.lon_index(-180) == 0 and merra2.lon_index(0) == 288 and merra2.lon_index(179.375) == 575
     assert merra2.level_index(1000) == 0 and merra2.level_index(500) == 16 and merra2.level_index(100) == 24
     assert merra2.stream(1985) == "100" and merra2.stream(1995) == "200" and merra2.stream(2005) == "300" and merra2.stream(2026) == "400"
-    u = merra2.url("asm", 2026, 11, {"U": ((0, 0), (0, 24), (156, 204), (0, 575)), "OMEGA": ((0, 0), (0, 24), (156, 204), (0, 575))})
-    assert u.startswith("https://goldsmr5.gesdisc.eosdis.nasa.gov/opendap/MERRA2_MONTHLY/M2IMNPASM.5.12.4/2026/"
-                        "MERRA2_400.instM_3d_asm_Np.202611.nc4.nc4?U[0:0][0:24][156:204][0:575],OMEGA")
-    assert u.endswith("time[0:0],lev[0:24],lat[156:204],lon[0:575]")
+    u = merra2.url("asm", 2026, 11, {"U": ((0, 0), (0, 24), (156, 204), (0, 575)), "OMEGA": ((0, 0), (0, 24), (156, 204), (0, 575))},
+                   ccid="C1276812866-GES_DISC")
+    assert u.startswith("https://opendap.earthdata.nasa.gov/collections/C1276812866-GES_DISC/granules/"
+                        "M2IMNPASM.5.12.4%3AMERRA2_400.instM_3d_asm_Np.202611.nc4.dap.nc4?dap4.ce=")
+    assert u.endswith("/U[0:0][0:24][156:204][0:575];/OMEGA[0:0][0:24][156:204][0:575];"
+                      "/time[0:0];/lev[0:24];/lat[156:204];/lon[0:575]")
 
 
 def test_divergence_matches_box_inflow():

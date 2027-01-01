@@ -1,12 +1,18 @@
-"""MERRA-2 monthly fields from NASA GES DISC, subset on the server with OPeNDAP.
+"""MERRA-2 monthly fields from NASA GES DISC, subset on the server with OPeNDAP in the cloud.
 
 MERRA-2 is the reanalysis that Funk et al. (2023) use to cross-check ERA5 for the East
 African Walker circulation. It is not in MARS, so it is read from GES DISC:
 
-  collection   host       file                                     used for
-  M2IMNPASM    goldsmr5   MERRA2_<s>.instM_3d_asm_Np.<YYYYMM>.nc4   U, V, OMEGA on pressure levels
-  M2TMNXINT    goldsmr4   MERRA2_<s>.tavgM_2d_int_Nx.<YYYYMM>.nc4   UFLXQV, VFLXQV (moisture flux)
-  M2TMNXSLV    goldsmr4   MERRA2_<s>.tavgM_2d_slv_Nx.<YYYYMM>.nc4   TQV (column water vapour)
+  collection   file                                     used for
+  M2IMNPASM    MERRA2_<s>.instM_3d_asm_Np.<YYYYMM>.nc4   U, V, OMEGA on pressure levels
+  M2TMNXINT    MERRA2_<s>.tavgM_2d_int_Nx.<YYYYMM>.nc4   UFLXQV, VFLXQV (moisture flux)
+  M2TMNXSLV    MERRA2_<s>.tavgM_2d_slv_Nx.<YYYYMM>.nc4   TQV (column water vapour)
+
+GES DISC moved its OPeNDAP service to the Earthdata Cloud; the old goldsmr4/goldsmr5 Hyrax
+addresses now answer HTTP 410. The cloud server is addressed by the collection's CMR
+concept id, looked up once from the CMR search API:
+  https://opendap.earthdata.nasa.gov/collections/<concept id>/granules/
+      <short name>.5.12.4:<file>.dap.nc4?dap4.ce=/VAR[a:b][c:d];/lat[c:d];...
 
 <s> is the production stream: 100 (1980 to 1991), 200 (1992 to 2000), 300 (2001 to 2010),
 400 (2011 on). A few months were reprocessed as 401; the download tries 401 when 400 is
@@ -35,10 +41,13 @@ LEVELS = [1000, 975, 950, 925, 900, 875, 850, 825, 800, 775, 750, 725, 700, 650,
           500, 450, 400, 350, 300, 250, 200, 150, 100, 70, 50, 40, 30, 20, 10, 7, 5, 4, 3, 2,
           1, 0.7, 0.5, 0.4, 0.3, 0.1]
 COLLECTIONS = {
-    "asm": ("goldsmr5", "M2IMNPASM.5.12.4", "instM_3d_asm_Np"),
-    "int": ("goldsmr4", "M2TMNXINT.5.12.4", "tavgM_2d_int_Nx"),
-    "slv": ("goldsmr4", "M2TMNXSLV.5.12.4", "tavgM_2d_slv_Nx"),
+    "asm": ("M2IMNPASM", "5.12.4", "instM_3d_asm_Np"),
+    "int": ("M2TMNXINT", "5.12.4", "tavgM_2d_int_Nx"),
+    "slv": ("M2TMNXSLV", "5.12.4", "tavgM_2d_slv_Nx"),
 }
+OPENDAP = "https://opendap.earthdata.nasa.gov/collections"
+CMR = "https://cmr.earthdata.nasa.gov/search/collections.json"
+_CONCEPT: dict[str, str] = {}
 R_EARTH = 6.371e6
 
 
@@ -62,23 +71,45 @@ def file_name(kind: str, year: int, month: int, strm: str | None = None) -> str:
     return f"MERRA2_{strm or stream(year)}.{COLLECTIONS[kind][2]}.{year}{month:02d}.nc4"
 
 
-def url(kind: str, year: int, month: int, variables: dict[str, tuple], strm: str | None = None) -> str:
-    """OPeNDAP URL that returns a netCDF4 file with the variables cut to index ranges.
+def concept_id(kind: str, sess=None) -> str:
+    """CMR concept id of the collection (e.g. C1276812...-GES_DISC), looked up once."""
+    if kind not in _CONCEPT:
+        import requests
 
-    variables: {name: (index ranges per dimension, as (first, last) pairs, inclusive)};
-    the coordinate variables are added from the ranges of the first variable, whose
-    dimensions are (time, [lev,] lat, lon)."""
-    host, coll, _ = COLLECTIONS[kind]
-    parts = []
-    first = None
+        short, ver, _ = COLLECTIONS[kind]
+        r = (sess or requests).get(CMR, params={"short_name": short, "version": ver,
+                                                "provider": "GES_DISC"}, timeout=60)
+        r.raise_for_status()
+        entries = r.json()["feed"]["entry"]
+        if not entries:
+            raise SystemExit(f"CMR has no GES_DISC collection {short} {ver}")
+        _CONCEPT[kind] = entries[0]["id"]
+    return _CONCEPT[kind]
+
+
+def constraint(variables: dict[str, tuple]) -> str:
+    """DAP4 constraint: each variable cut to index ranges, plus the coordinate variables
+    cut like the first variable, whose dimensions are (time, [lev,] lat, lon)."""
+    parts, first = [], None
     for name, ranges in variables.items():
-        parts.append(name + "".join(f"[{a}:{b}]" for a, b in ranges))
+        parts.append("/" + name + "".join(f"[{a}:{b}]" for a, b in ranges))
         first = first or ranges
     dims = ["time", "lev", "lat", "lon"] if len(first) == 4 else ["time", "lat", "lon"]
     for d, (a, b) in zip(dims, first):
-        parts.append(f"{d}[{a}:{b}]")
-    return (f"https://{host}.gesdisc.eosdis.nasa.gov/opendap/MERRA2_MONTHLY/{coll}/{year}/"
-            f"{file_name(kind, year, month, strm)}.nc4?" + ",".join(parts))
+        parts.append(f"/{d}[{a}:{b}]")
+    return ";".join(parts)
+
+
+def url(kind: str, year: int, month: int, variables: dict[str, tuple], strm: str | None = None,
+        ccid: str | None = None) -> str:
+    """Cloud OPeNDAP URL that returns a netCDF4 file with the variables cut to index ranges."""
+    from urllib.parse import quote
+
+    short, ver, _ = COLLECTIONS[kind]
+    ccid = ccid or concept_id(kind)
+    granule = quote(f"{short}.{ver}:{file_name(kind, year, month, strm)}", safe="")
+    return (f"{OPENDAP}/{ccid}/granules/{granule}.dap.nc4?dap4.ce="
+            + quote(constraint(variables), safe="/:;[]"))
 
 
 def session():
@@ -114,9 +145,9 @@ def fetch(sess, kind: str, year: int, month: int, variables: dict, target: Path,
     reasons = []
     strms = [stream(year)] + (["401"] if stream(year) == "400" else [])
     for strm in strms:
-        u = url(kind, year, month, variables, strm)
+        u = url(kind, year, month, variables, strm, concept_id(kind, sess))
         r = sess.get(u, stream=True, timeout=timeout)
-        if r.status_code == 404:
+        if r.status_code in (400, 404):
             reasons.append(f"{strm}: not found")
             continue
         if r.status_code != 200:
