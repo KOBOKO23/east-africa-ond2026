@@ -351,9 +351,9 @@ def fig04(cfg, out):
         ax.set_xticklabels(["1", "2", "3", "4", "5", "6", "7", "8", "W"])
         ax.set_title(rlab)
         if k in (1, 3):
-            ax.set_ylabel("OND rainfall anomaly (mm/day)")
+            ax.set_ylabel("OND intraseasonal rainfall anomaly (mm/day)")
         if k in (3, 4):
-            ax.set_xlabel("MJO phase (W: amplitude below 1)")
+            ax.set_xlabel("MJO phase (W: weak days)")
         letter(ax, k, x=-0.02, y=1.03)
     leg = fig.add_subplot(gs[2, :])
     leg.axis("off")
@@ -363,7 +363,7 @@ def fig04(cfg, out):
     h += [Line2D([], [], marker="*", ls="", color="k", ms=5, label="Composite significant at p < 0.05")]
     leg.legend(handles=h, loc="upper center", ncol=3, frameon=False)
     years = comp["years"].iloc[0] if "years" in comp else ""
-    fig.suptitle(f"MJO in October and November 2026, and OND rainfall by MJO phase (composite years {years})",
+    fig.suptitle(f"MJO in October and November 2026, and OND intraseasonal rainfall anomaly by MJO phase (composite years {years})",
                  fontsize=9)
     save(fig, out / "fig04_mjo.png")
 
