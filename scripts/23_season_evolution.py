@@ -441,6 +441,7 @@ def run(cfg, rain, walker, idx, rmm):
     fig_evolution(rain, anom, walker, rmm, figs / "season_evolution.png")
     fig_el_nino_rows(tab, anom, mjo, wet, dry, figs / "el_nino_mjo_ond.png")
     corr = fig_indicators(tab, figs / "el_nino_indicators.png")
+    rmm = rmm.copy()
 
     last = chirps["kenya"].dropna().index.max()
     lines = [f"OND season, Kenya (CHIRPS v3), anomalies from {BASE[0]} to {BASE[1]}",
@@ -467,6 +468,34 @@ def run(cfg, rain, walker, idx, rmm):
         if "TAMSAT v3.1" in rain:
             tc = cumulative(rain["TAMSAT v3.1"]["kenya"], YEAR)
             lines.append(f"  TAMSAT v3.1 accumulated to day {int(tc.index.max())}: {tc.iloc[-1]:.0f} mm")
+    lines += ["", f"{YEAR} by region: mean anomaly in mm/day (percent of the 1991 to 2020 mean), "
+              "rank from driest among 1991 to 2020 and " + str(YEAR)]
+    mc = load_script("14_mjo_composites.py")
+    for reg, (*_, label) in mc.REGIONS.items():
+        if reg not in chirps:
+            continue
+        parts = []
+        for key, months in [(MONTHS[m], [m]) for m in MONTHS] + [("OND so far", list(MONTHS))]:
+            sel = (anom.index.year == YEAR) & anom.index.month.isin(months)
+            n = int(anom.loc[sel, reg].notna().sum())
+            if n == 0:
+                continue
+            doy = anom.index.dayofyear
+            last = doy[sel].max()
+            v = anom.loc[sel, reg].mean()
+            ra = chirps[reg].reindex(anom.index)
+            clim = ra[(anom.index.year >= BASE[0]) & (anom.index.year <= BASE[1]) &
+                      anom.index.month.isin(months) & (doy <= last)].mean()
+            past = [anom[reg][(anom.index.year == y) & anom.index.month.isin(months) & (doy <= last)].mean()
+                    for y in range(BASE[0], BASE[1] + 1)]
+            rank = int(np.sum(np.array(past) < v)) + 1
+            parts.append(f"{key} {v:+.2f} ({100 * v / clim:+.0f}%) r{rank}")
+        lines.append(f"  {label:22s} " + "; ".join(parts))
+    phase = rmm[ond(rmm.index) & (rmm["amplitude"] >= 1)]["phase"]
+    past_ph = phase[(phase.index.year >= BASE[0]) & (phase.index.year <= BASE[1])]
+    lines += ["", "Share of strong MJO days in each phase, OND 1991 to 2020 (check: about 12.5% each):",
+              "  " + ", ".join(f"P{int(p)} {100 * c:.0f}%" for p, c in
+                              past_ph.value_counts(normalize=True).sort_index().items())]
     en = tab[tab["el_nino"]]
     lines += ["", f"El Nino years (OND Nino3.4 >= {EL_NINO_K} K): {len(en)}",
               en[["rain_anom_pct", "category", "nino34_ond", "nino34_sep", "dmi_sep", "iod_east_sep",
