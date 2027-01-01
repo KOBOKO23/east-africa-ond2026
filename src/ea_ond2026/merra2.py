@@ -72,12 +72,15 @@ def file_name(kind: str, year: int, month: int, strm: str | None = None) -> str:
 
 
 def concept_id(kind: str, sess=None) -> str:
-    """CMR concept id of the collection (e.g. C1276812...-GES_DISC), looked up once."""
+    """CMR concept id of the collection (e.g. C1276812...-GES_DISC), looked up once.
+
+    The search is public and is always made without credentials: CMR rejects the Earthdata
+    basic authentication that the download session carries (sess is ignored)."""
     if kind not in _CONCEPT:
         import requests
 
         short, ver, _ = COLLECTIONS[kind]
-        r = (sess or requests).get(CMR, params={"short_name": short, "version": ver,
+        r = requests.get(CMR, params={"short_name": short, "version": ver,
                                                 "provider": "GES_DISC"}, timeout=60)
         r.raise_for_status()
         entries = r.json()["feed"]["entry"]

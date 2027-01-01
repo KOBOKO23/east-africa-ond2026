@@ -55,6 +55,8 @@ def main() -> None:
     reqs = requests_for(cfg)
     raw = config.path(cfg, "raw", "merra2")
     sess = merra2.session()
+    for kind in args.kinds:                 # fail at once if the collections cannot be found
+        print(f"{kind}: collection {merra2.concept_id(kind)}", flush=True)
 
     if args.probe:
         target = raw / "probe" / "merra2_slv_202011.nc4"
@@ -74,7 +76,7 @@ def main() -> None:
                         status = merra2.fetch(sess, kind, y, m, reqs[kind], target)
                         break
                     except Exception as exc:          # network hiccup: try again
-                        status = f"error {exc.__class__.__name__}"
+                        status = f"error {exc.__class__.__name__}: {str(exc)[:160]}"
                         time.sleep(10 * (attempt + 1))
                 if status not in ("ok", "exists"):
                     missing.append(f"{kind} {y}-{m:02d}: {status}")
