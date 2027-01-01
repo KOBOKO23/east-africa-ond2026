@@ -67,6 +67,7 @@ WALKER_COLS = {"ascent_anom_lon": ("Centre of anomalous ascent", "deg E", 1.0),
                "u850_io": ("850 hPa zonal wind, 60E to 90E", "m/s", 1.0)}
 MOIST_COLS = {"conv_anom": "convergence", "in_east_anom": "inflow from east",
               "in_south_anom": "inflow across south", "tcwv_anom": "column water vapour (kg/m2)"}
+SMOOTH_DEG = 5.0
 C26, CWET, CDRY, COTH = "#b2182b", "#2166ac", "#bf812d", "#9aa5ad"
 
 
@@ -282,7 +283,12 @@ def section_anom(ds, walker_mod, years):
     a = s - s.sel(year=slice(*walker_mod.BASE)).mean("year")
     lon = "longitude" if "longitude" in a.dims else "lon"
     a = a.assign_coords({lon: a[lon] % 360}).sortby(lon).sel({lon: slice(20, 180)})
-    return a.sel(year=[y for y in years if y in a["year"].values]).mean("year") * HPA_DAY, lon
+    a = a.sel(year=[y for y in years if y in a["year"].values]).mean("year") * HPA_DAY
+    # 5 deg running mean in longitude for display: monthly omega has grid-scale noise
+    # (one or two columns wide); the indices use their own 10 deg smoothing
+    step = float(np.diff(a[lon].values[:2])[0])
+    n = max(1, int(round(SMOOTH_DEG / step)))
+    return a.rolling({lon: n}, center=True, min_periods=1).mean(), lon
 
 
 def figure(inputs: dict, wt: dict, walker_mod, outfile) -> None:
@@ -310,7 +316,8 @@ def figure(inputs: dict, wt: dict, walker_mod, outfile) -> None:
             k += 1
     cax = fig.add_axes([0.08, 0.075, 0.5, 0.015])
     cb = fig.colorbar(im, cax=cax, orientation="horizontal")
-    cb.set_label("Omega anomaly, 5S to 5N (hPa/day); negative is anomalous ascent", fontsize=8)
+    cb.set_label("Omega anomaly, 5S to 5N, 5\u00b0 longitude running mean (hPa/day); negative is anomalous ascent",
+                 fontsize=8)
     cb.ax.tick_params(labelsize=8)
     names = list(wt)
     if len(names) == 2:
@@ -330,7 +337,9 @@ def figure(inputs: dict, wt: dict, walker_mod, outfile) -> None:
         ax.set_xlabel(f"{names[0]} (deg E)", fontsize=8)
         ax.set_ylabel(f"{names[1]} (deg E)", fontsize=8)
         ax.tick_params(labelsize=8)
-        ax.set_title(f"(e) Centre of the anomalous ascent, November, r = {j[names[0]].corr(j[names[1]]):.2f}", fontsize=9, loc="left")
+        ax.set_title("(e) Centre of anomalous ascent, November", fontsize=9, loc="left")
+        ax.text(0.04, 0.95, f"r = {j.loc[:2025, names[0]].corr(j.loc[:2025, names[1]]):.2f}, 1980 to 2025", transform=ax.transAxes,
+                fontsize=8, va="top")
         ax = fig.add_subplot(gs[1, 2])
         x = np.arange(3)
         for i, (n, hatch) in enumerate(zip(names, ("", "//"))):
@@ -343,13 +352,13 @@ def figure(inputs: dict, wt: dict, walker_mod, outfile) -> None:
         ax.set_xticklabels(["2026", "Wet years", "Dry years"], fontsize=8)
         ax.tick_params(labelsize=8)
         ax.set_ylabel("hPa/day; positive is sinking", fontsize=8)
-        ax.set_title("(f) 500 hPa omega anomaly over East Africa, November", fontsize=9, loc="left")
+        ax.set_title("(f) 500 hPa omega, East Africa, November", fontsize=9, loc="left")
         from matplotlib.patches import Patch
         ax.legend(handles=[Patch(facecolor="white", edgecolor="k", label=names[0]),
                            Patch(facecolor="white", edgecolor="k", hatch="//", label=names[1])], fontsize=7, frameon=False)
     fig.suptitle("Equatorial omega anomaly sections and Indian Ocean Walker circulation indices in ERA5 and MERRA-2 "
                  "on the MERRA-2 grid, anomalies from 1991 to 2020", fontsize=10)
-    fig.subplots_adjust(left=0.06, right=0.98, top=0.92, bottom=0.16)
+    fig.subplots_adjust(left=0.06, right=0.97, top=0.92, bottom=0.16)
     outfile.parent.mkdir(parents=True, exist_ok=True)
     fig.savefig(outfile, dpi=300)
     plt.close(fig)
